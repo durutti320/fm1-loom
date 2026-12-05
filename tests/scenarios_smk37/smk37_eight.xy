@@ -27,11 +27,13 @@ expect par7.e4 2
 expect par3.lspeed 7
 expect par4.lspeed 0
 expect par5.lspeed 8
+step 3 1 9 55
 tap HOME
 tap SAVE
 wait 300
 reboot
 wait 400
+expect trigs3.1 1
 expect note 2 1 1 40
 expect note 6 1 2 48
 expect trigs7.1 1

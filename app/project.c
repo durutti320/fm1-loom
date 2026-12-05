@@ -904,8 +904,9 @@ static int load_stream(int n, uint32_t prev)
         packed_len = plen;
         return 0;
     }
-    if (n < (int)STREAM_HDR || len != RAW_LEN || plen > STREAM_CAP)   /* (SPIDER's six: this layout only) */
-        return -1;
+    if (n < (int)STREAM_HDR || len != RAW_LEN || plen > STREAM_CAP)   /* (SPIDER's six: this layout only; the
+                                                   * return below is this if's: 5 Dec 2026, a second return here made
+                                                   * every six-track pattern store unloadable) */
 #else
     if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
         plen > STREAM_CAP)
