@@ -1,0 +1,2855 @@
+﻿2026-12-06T03:24:33.0143365Z Current runner version: '2.338.2'
+2026-12-06T03:24:33.0196597Z ##[group]Runner Image Provisioner
+2026-12-06T03:24:33.0197538Z Hosted Compute Agent
+2026-12-06T03:24:33.0198244Z Version: 20261111.635
+2026-12-06T03:24:33.0198934Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-06T03:24:33.0199671Z Build Date: 2026-11-11T01:49:01Z
+2026-12-06T03:24:33.0200485Z Worker ID: {07914b27-9e22-4921-8dec-4ef5cb3ef866}
+2026-12-06T03:24:33.0201218Z Region: westus
+2026-12-06T03:24:33.0202071Z Cloud: Azure
+2026-12-06T03:24:33.0202678Z ##[endgroup]
+2026-12-06T03:24:33.0204264Z ##[group]Operating System
+2026-12-06T03:24:33.0205028Z Ubuntu
+2026-12-06T03:24:33.0205579Z 24.04.5
+2026-12-06T03:24:33.0206135Z LTS
+2026-12-06T03:24:33.0206731Z ##[endgroup]
+2026-12-06T03:24:33.0207306Z ##[group]Runner Image
+2026-12-06T03:24:33.0208002Z Image: ubuntu-24.04
+2026-12-06T03:24:33.0208583Z Version: 20261129.29.1
+2026-12-06T03:24:33.0209934Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-06T03:24:33.0211705Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-06T03:24:33.0212793Z ##[endgroup]
+2026-12-06T03:24:33.0214054Z ##[group]GITHUB_TOKEN Permissions
+2026-12-06T03:24:33.0216649Z Attestations: write
+2026-12-06T03:24:33.0217318Z Contents: write
+2026-12-06T03:24:33.0217972Z Metadata: read
+2026-12-06T03:24:33.0218574Z ##[endgroup]
+2026-12-06T03:24:33.0220833Z Secret source: Actions
+2026-12-06T03:24:33.0222356Z Cache mode: write
+2026-12-06T03:24:33.0223376Z Prepare workflow directory
+2026-12-06T03:24:33.0593162Z Prepare all required actions
+2026-12-06T03:24:33.0666330Z Getting action download info
+2026-12-06T03:24:33.4229642Z Download action repository 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683' (SHA:11bd71901bbe5b1630ceea73d27597364c9af683)
+2026-12-06T03:24:33.5826035Z Download action repository 'actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065' (SHA:a26af69be951a213d495a4c3e4e4022e16d87065)
+2026-12-06T03:24:33.7511023Z Download action repository 'actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be' (SHA:e8998f949152b193b063cb0ec769d69d929409be)
+2026-12-06T03:24:34.0999083Z Download action repository 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-06T03:24:34.2211780Z Download action repository 'softprops/action-gh-release@72f2c25fcb47643c292f7107632f7a47c1df5cd8' (SHA:72f2c25fcb47643c292f7107632f7a47c1df5cd8)
+2026-12-06T03:24:34.6502927Z Getting action download info
+2026-12-06T03:24:34.7723882Z Download action repository 'actions/attest-build-provenance@1176ef556905f349f669722abf30bce1a6e16e01' (SHA:1176ef556905f349f669722abf30bce1a6e16e01)
+2026-12-06T03:24:35.0851221Z Download action repository 'actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc' (SHA:ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc)
+2026-12-06T03:24:35.4832646Z Uses: zvenson/fm1-build/.github/workflows/build.yml@refs/tags/v1 (5ba8c359b1744cc53c4530b15eff52d0d5c1255b)
+2026-12-06T03:24:35.4838490Z ##[group] Inputs
+2026-12-06T03:24:35.4865168Z   build: rc=0
+bash -euo pipefail > /tmp/l8-build.log 2>&1 <<'EOF' || rc=$?
+# the builder checks out without submodules: fm1-base (base/) and its felucca-bsp (base/bsp/), at the
+# commits this one links (.gitmodules: the forks)
+git submodule update --init --recursive
+# the fonts' OpenType features (base/tools/gen_font.py): Pillow's raqm, which loads the system's FriBiDi
+# (as LOOM-8's own release.yml)
+sudo apt-get install -y -qq libfribidi0
+python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+if [[ "$GITHUB_REF" == refs/tags/loom8-v* ]]; then rel=(--release "${GITHUB_REF_NAME#loom8-v}"); else rel=(); fi
+BOARD=smk37 ./build.sh "${rel[@]}"
+# the Pro image's functions by address, into the log (the ci-log branch keeps it): a crash's pc and rets
+# (fm1_remote.py log) looked up against the build that crashed
+python3 tools/elf_funcs.py "$(ls app/build/*.elf | head -1)" || true
+# no radio on the SMK-37 yet: a build with Bluetooth in it stops here
+if grep -E '^parts ' /tmp/l8-build.log | tail -1 | sed 's/(not built in.*//' | grep -q Bluetooth; then
+  echo "the SMK-37 build has Bluetooth in it: it must not"; exit 1; fi
+BOARD=smk37 MODEL=elite ./build.sh "${rel[@]}"
+BOARD=smk37 MODEL=mke ./build.sh "${rel[@]}"
+# the download: the three packages, the installer and the backup tool, and a note on where to start
+mkdir -p build/loom8
+cp app/build/*-smk37*.fwsc base/tools/fm1_install.py base/tools/fm1ports.py tools/smk37_backup.py tools/smk37_rescue.py \
+  base/tools/fm1_remote.py tools/START-HERE.txt build/loom8/
+# (the tools as they sit in the download, nothing else beside them: each must start)
+(cd build/loom8 && PYTHONDONTWRITEBYTECODE=1 python3 fm1_install.py --help > /dev/null && PYTHONDONTWRITEBYTECODE=1 python3 smk37_backup.py --help > /dev/null && PYTHONDONTWRITEBYTECODE=1 python3 smk37_rescue.py --help > /dev/null && rm -rf __pycache__)
+EOF
+cat /tmp/l8-build.log
+# the sizes as a note on the run's page (the image against the SMK-37's app slot, 619,520 B; the factory
+# samples), readable where the full log isn't
+grep -E "image [0-9]+ B; RAM|^samples: " /tmp/l8-build.log | while read -r l; do
+  echo "::notice title=Size::$l"
+done || true
+if [ "$rc" != 0 ]; then
+  echo "::error title=Build failed::$(tail -n 60 /tmp/l8-build.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  exit "$rc"
+fi
+
+2026-12-06T03:24:35.4892166Z   packages: build/loom8/*
+2026-12-06T03:24:35.4901120Z   test: rc=0
+bash -euo pipefail > /tmp/l8-test.log 2>&1 <<'EOF' || rc=$?
+BOARD=smk37 ./build.sh --host
+mkdir -p /tmp/l8-scenarios
+sh tests/make_smk37_bank.sh > /dev/null   # (smk37_bank.xy's banks: the 180 KB filled, one made for 144 KB)
+for s in tests/scenarios_smk37/*.xy; do app/build/host/*-smk37_host "$s" /tmp/l8-scenarios; done
+cc -std=c99 -Wall -Wno-unused-function -o /tmp/smk_daw_test tests/smk_daw_test.c
+/tmp/smk_daw_test
+cc -std=c99 -Wall -Wno-unused-function -o /tmp/smk_mcu_test tests/smk_mcu_test.c
+/tmp/smk_mcu_test
+python3 tests/smk37_backup_test.py
+python3 tests/smk37_rescue_test.py
+EOF
+cat /tmp/l8-test.log
+if [ "$rc" != 0 ]; then
+  echo "::error title=Tests failed::$(tail -n 60 /tmp/l8-test.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  exit "$rc"
+fi
+
+2026-12-06T03:24:35.4911604Z   tests-block: true
+2026-12-06T03:24:35.4912545Z   sdk: true
+2026-12-06T03:24:35.4913400Z ##[endgroup]
+2026-12-06T03:24:35.4914308Z Complete job name: build / build
+2026-12-06T03:24:35.6160314Z ##[group]Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+2026-12-06T03:24:35.6162336Z with:
+2026-12-06T03:24:35.6163226Z   persist-credentials: false
+2026-12-06T03:24:35.6164305Z   repository: durutti320/fm1-loom
+2026-12-06T03:24:35.6174088Z   token: ***
+2026-12-06T03:24:35.6174941Z   ssh-strict: true
+2026-12-06T03:24:35.6175798Z   ssh-user: git
+2026-12-06T03:24:35.6176640Z   clean: true
+2026-12-06T03:24:35.6177525Z   sparse-checkout-cone-mode: true
+2026-12-06T03:24:35.6178566Z   fetch-depth: 1
+2026-12-06T03:24:35.6179434Z   fetch-tags: false
+2026-12-06T03:24:35.6180301Z   show-progress: true
+2026-12-06T03:24:35.6181175Z   lfs: false
+2026-12-06T03:24:35.6182099Z   submodules: false
+2026-12-06T03:24:35.6182989Z   set-safe-directory: true
+2026-12-06T03:24:35.6184249Z ##[endgroup]
+2026-12-06T03:24:35.9951003Z Syncing repository: durutti320/fm1-loom
+2026-12-06T03:24:35.9955317Z ##[group]Getting Git version info
+2026-12-06T03:24:35.9956869Z Working directory is '/home/runner/work/fm1-loom/fm1-loom'
+2026-12-06T03:24:35.9958974Z [command]/usr/bin/git version
+2026-12-06T03:24:36.0067641Z git version 2.56.1
+2026-12-06T03:24:36.0096410Z ##[endgroup]
+2026-12-06T03:24:36.0112799Z Temporarily overriding HOME='/home/runner/work/_temp/d446e344-698f-44f5-bda0-d31de2d59551' before making global git config changes
+2026-12-06T03:24:36.0117438Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-06T03:24:36.0121095Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/fm1-loom/fm1-loom
+2026-12-06T03:24:36.0191230Z Deleting the contents of '/home/runner/work/fm1-loom/fm1-loom'
+2026-12-06T03:24:36.0196877Z ##[group]Initializing the repository
+2026-12-06T03:24:36.0202392Z [command]/usr/bin/git init /home/runner/work/fm1-loom/fm1-loom
+2026-12-06T03:24:36.0376228Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-06T03:24:36.0379457Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-06T03:24:36.0382775Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-06T03:24:36.0385118Z hint: call:
+2026-12-06T03:24:36.0386269Z hint:
+2026-12-06T03:24:36.0387757Z hint: 	git config --global init.defaultBranch <name>
+2026-12-06T03:24:36.0389635Z hint:
+2026-12-06T03:24:36.0391584Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-06T03:24:36.0394651Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-06T03:24:36.0397080Z hint:
+2026-12-06T03:24:36.0398411Z hint: 	git branch -m <name>
+2026-12-06T03:24:36.0399846Z hint:
+2026-12-06T03:24:36.0402123Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-06T03:24:36.0405461Z Initialized empty Git repository in /home/runner/work/fm1-loom/fm1-loom/.git/
+2026-12-06T03:24:36.0409652Z [command]/usr/bin/git remote add origin https://github.com/durutti320/fm1-loom
+2026-12-06T03:24:36.0482245Z ##[endgroup]
+2026-12-06T03:24:36.0483735Z ##[group]Disabling automatic garbage collection
+2026-12-06T03:24:36.0488447Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-06T03:24:36.0529185Z ##[endgroup]
+2026-12-06T03:24:36.0530639Z ##[group]Setting up auth
+2026-12-06T03:24:36.0540479Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-06T03:24:36.0623909Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-06T03:24:36.1242420Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-06T03:24:36.1295343Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-06T03:24:36.1577581Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-06T03:24:36.1632614Z ##[endgroup]
+2026-12-06T03:24:36.1634059Z ##[group]Fetching the repository
+2026-12-06T03:24:36.1649194Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +acd86a6a218246d877531b4ad7c159da8e434d2e:refs/remotes/origin/spider2
+2026-12-06T03:24:36.8711105Z From https://github.com/durutti320/fm1-loom
+2026-12-06T03:24:36.8714574Z  * [new ref]         acd86a6a218246d877531b4ad7c159da8e434d2e -> origin/spider2
+2026-12-06T03:24:36.8721950Z ##[endgroup]
+2026-12-06T03:24:36.8725089Z ##[group]Determining the checkout info
+2026-12-06T03:24:36.8728364Z ##[endgroup]
+2026-12-06T03:24:36.8732107Z [command]/usr/bin/git sparse-checkout disable
+2026-12-06T03:24:36.8820003Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-06T03:24:36.8871788Z ##[group]Checking out the ref
+2026-12-06T03:24:36.8877730Z [command]/usr/bin/git checkout --progress --force -B spider2 refs/remotes/origin/spider2
+2026-12-06T03:24:36.9388302Z Switched to a new branch 'spider2'
+2026-12-06T03:24:36.9395658Z branch 'spider2' set up to track 'origin/spider2'.
+2026-12-06T03:24:36.9405706Z ##[endgroup]
+2026-12-06T03:24:36.9476203Z [command]/usr/bin/git log -1 --format=%H
+2026-12-06T03:24:36.9520440Z acd86a6a218246d877531b4ad7c159da8e434d2e
+2026-12-06T03:24:36.9533482Z ##[group]Removing auth
+2026-12-06T03:24:36.9539506Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-06T03:24:36.9594316Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-06T03:24:36.9880666Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-06T03:24:36.9926586Z http.https://github.com/.extraheader
+2026-12-06T03:24:36.9938288Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-06T03:24:36.9986922Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-06T03:24:37.0234045Z ##[endgroup]
+2026-12-06T03:24:37.0553639Z ##[group]Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+2026-12-06T03:24:37.0554195Z with:
+2026-12-06T03:24:37.0554460Z   python-version: 3.12
+2026-12-06T03:24:37.0554775Z   check-latest: false
+2026-12-06T03:24:37.0557583Z   token: ***
+2026-12-06T03:24:37.0557860Z   update-environment: true
+2026-12-06T03:24:37.0558175Z   allow-prereleases: false
+2026-12-06T03:24:37.0558481Z   freethreaded: false
+2026-12-06T03:24:37.0558759Z ##[endgroup]
+2026-12-06T03:24:37.2067457Z ##[group]Installed versions
+2026-12-06T03:24:37.2191983Z (node:2376) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-06T03:24:37.2193719Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-06T03:24:37.2194595Z Successfully set up CPython (3.12.16)
+2026-12-06T03:24:37.2196195Z ##[endgroup]
+2026-12-06T03:24:37.2411094Z ##[group]Run python3 -m pip install Pillow
+2026-12-06T03:24:37.2412061Z [36;1mpython3 -m pip install Pillow[0m
+2026-12-06T03:24:37.2493564Z shell: /usr/bin/bash -e {0}
+2026-12-06T03:24:37.2494077Z env:
+2026-12-06T03:24:37.2494543Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:37.2495387Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:24:37.2496173Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:37.2496872Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:37.2497575Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:37.2498292Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:24:37.2498703Z ##[endgroup]
+2026-12-06T03:24:38.6658885Z Collecting Pillow
+2026-12-06T03:24:38.7607834Z   Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+2026-12-06T03:24:38.7870180Z Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+2026-12-06T03:24:38.9235549Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 79.5 MB/s  0:00:00
+2026-12-06T03:24:38.9953382Z Installing collected packages: Pillow
+2026-12-06T03:24:39.3432626Z Successfully installed Pillow-13.0.0
+2026-12-06T03:24:39.4168588Z ##[group]Run mkdir -p ~/.jieli
+2026-12-06T03:24:39.4168988Z [36;1mmkdir -p ~/.jieli[0m
+2026-12-06T03:24:39.4169520Z [36;1mcurl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C ~/.jieli[0m
+2026-12-06T03:24:39.4170171Z [36;1mTC="$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)"[0m
+2026-12-06T03:24:39.4170654Z [36;1mln -sfn "$(basename "$TC")" ~/.jieli/toolchain[0m
+2026-12-06T03:24:39.4171113Z [36;1mecho "JIELI_TOOLCHAIN=$HOME/.jieli/toolchain" >> "$GITHUB_ENV"[0m
+2026-12-06T03:24:39.4171903Z [36;1mecho "toolchain: $(basename "$TC")"[0m
+2026-12-06T03:24:39.4215481Z shell: /usr/bin/bash -e {0}
+2026-12-06T03:24:39.4215805Z env:
+2026-12-06T03:24:39.4216129Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:39.4216638Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:24:39.4217126Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:39.4217627Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:39.4218278Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:39.4218799Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:24:39.4219160Z ##[endgroup]
+2026-12-06T03:24:39.4404506Z   % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+2026-12-06T03:24:39.4405659Z                                  Dload  Upload   Total   Spent    Left  Speed
+2026-12-06T03:24:39.4406273Z 
+2026-12-06T03:24:40.3272090Z   0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+2026-12-06T03:24:41.3036193Z   0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+2026-12-06T03:24:41.3036908Z   0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0
+2026-12-06T03:24:41.3037272Z 
+2026-12-06T03:24:42.2731569Z   0 24.8M    0  7717    0     0   4141      0  1:44:45  0:00:01  1:44:44  4141
+2026-12-06T03:24:43.2765115Z   5 24.8M    5 1471k    0     0   519k      0  0:00:48  0:00:02  0:00:46 1509k
+2026-12-06T03:24:44.1171791Z  55 24.8M   55 13.8M    0     0  3699k      0  0:00:06  0:00:03  0:00:03 7189k
+2026-12-06T03:24:44.1172660Z 100 24.8M  100 24.8M    0     0  5434k      0  0:00:04  0:00:04 --:--:-- 9033k
+2026-12-06T03:24:44.1374323Z toolchain: jieli-linux-toolchains-20260730.1
+2026-12-06T03:24:44.1441665Z ##[group]Run for i in 1 2 3; do                     # (gitee.com drops a clone now and then: try again)
+2026-12-06T03:24:44.1442740Z [36;1mfor i in 1 2 3; do                     # (gitee.com drops a clone now and then: try again)[0m
+2026-12-06T03:24:44.1443597Z [36;1m  git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \[0m
+2026-12-06T03:24:44.1444522Z [36;1m      https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break[0m
+2026-12-06T03:24:44.1445313Z [36;1m  rm -rf ~/fw-AC79_AIoT_SDK[0m
+2026-12-06T03:24:44.1445763Z [36;1m  sleep 20[0m
+2026-12-06T03:24:44.1446109Z [36;1mdone[0m
+2026-12-06T03:24:44.1446516Z [36;1mtest -d ~/fw-AC79_AIoT_SDK[0m
+2026-12-06T03:24:44.1447116Z [36;1mecho "AC79_SDK=$HOME/fw-AC79_AIoT_SDK" >> "$GITHUB_ENV"[0m
+2026-12-06T03:24:44.1492440Z shell: /usr/bin/bash -e {0}
+2026-12-06T03:24:44.1492693Z env:
+2026-12-06T03:24:44.1492959Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:44.1493454Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:24:44.1493914Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:44.1494311Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:44.1494710Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:24:44.1495114Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:24:44.1495492Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:24:44.1495780Z ##[endgroup]
+2026-12-06T03:24:44.1579207Z Cloning into '/home/runner/fw-AC79_AIoT_SDK'...
+2026-12-06T03:25:18.2793429Z warning: refs/tags/AC79NN_SDK_V1.2.1_2023-12-13 b02c8c9354c077238ccbf764e36eff53782e1c16 is not a commit!
+2026-12-06T03:25:18.2798406Z Note: switching to 'd179b4484759423312073f5fbb232501aa491047'.
+2026-12-06T03:25:18.2798832Z 
+2026-12-06T03:25:18.2799177Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-06T03:25:18.2799850Z changes and commit them, and you can discard any commits you make in this
+2026-12-06T03:25:18.2800940Z state without impacting any branches by switching back to a branch.
+2026-12-06T03:25:18.2801601Z 
+2026-12-06T03:25:18.2801928Z If you want to create a new branch to retain commits you create, you may
+2026-12-06T03:25:18.2802691Z do so (now or later) by using -c with the switch command. Example:
+2026-12-06T03:25:18.2803140Z 
+2026-12-06T03:25:18.2803372Z   git switch -c <new-branch-name>
+2026-12-06T03:25:18.2803670Z 
+2026-12-06T03:25:18.2803834Z Or undo this operation with:
+2026-12-06T03:25:18.2804109Z 
+2026-12-06T03:25:18.2804247Z   git switch -
+2026-12-06T03:25:18.2804787Z 
+2026-12-06T03:25:18.2805119Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-06T03:25:18.2805445Z 
+2026-12-06T03:25:19.3062996Z Updating files:  48% (7416/15258)
+2026-12-06T03:25:19.3165947Z Updating files:  49% (7477/15258)
+2026-12-06T03:25:19.3331588Z Updating files:  50% (7629/15258)
+2026-12-06T03:25:19.3499712Z Updating files:  51% (7782/15258)
+2026-12-06T03:25:19.3668654Z Updating files:  52% (7935/15258)
+2026-12-06T03:25:19.3860009Z Updating files:  53% (8087/15258)
+2026-12-06T03:25:19.3970588Z Updating files:  54% (8240/15258)
+2026-12-06T03:25:19.4084871Z Updating files:  55% (8392/15258)
+2026-12-06T03:25:19.4172754Z Updating files:  56% (8545/15258)
+2026-12-06T03:25:19.4321599Z Updating files:  57% (8698/15258)
+2026-12-06T03:25:19.4413166Z Updating files:  58% (8850/15258)
+2026-12-06T03:25:19.4531816Z Updating files:  59% (9003/15258)
+2026-12-06T03:25:20.4093549Z Updating files:  60% (9155/15258)
+2026-12-06T03:25:20.8135813Z Updating files:  60% (9275/15258)
+2026-12-06T03:25:20.9779113Z Updating files:  61% (9308/15258)
+2026-12-06T03:25:21.1493030Z Updating files:  62% (9460/15258)
+2026-12-06T03:25:21.1614704Z Updating files:  63% (9613/15258)
+2026-12-06T03:25:21.1752930Z Updating files:  64% (9766/15258)
+2026-12-06T03:25:21.1837851Z Updating files:  65% (9918/15258)
+2026-12-06T03:25:21.1920482Z Updating files:  66% (10071/15258)
+2026-12-06T03:25:21.2020541Z Updating files:  67% (10223/15258)
+2026-12-06T03:25:21.2168412Z Updating files:  68% (10376/15258)
+2026-12-06T03:25:21.2267243Z Updating files:  69% (10529/15258)
+2026-12-06T03:25:21.2381798Z Updating files:  70% (10681/15258)
+2026-12-06T03:25:21.2485865Z Updating files:  71% (10834/15258)
+2026-12-06T03:25:21.2589559Z Updating files:  72% (10986/15258)
+2026-12-06T03:25:21.2688073Z Updating files:  73% (11139/15258)
+2026-12-06T03:25:21.2785134Z Updating files:  74% (11291/15258)
+2026-12-06T03:25:21.2918151Z Updating files:  75% (11444/15258)
+2026-12-06T03:25:21.3002759Z Updating files:  76% (11597/15258)
+2026-12-06T03:25:21.3075199Z Updating files:  76% (11687/15258)
+2026-12-06T03:25:21.3169675Z Updating files:  77% (11749/15258)
+2026-12-06T03:25:21.3261302Z Updating files:  78% (11902/15258)
+2026-12-06T03:25:21.3363070Z Updating files:  79% (12054/15258)
+2026-12-06T03:25:21.3471097Z Updating files:  80% (12207/15258)
+2026-12-06T03:25:21.3569964Z Updating files:  81% (12359/15258)
+2026-12-06T03:25:21.3675499Z Updating files:  82% (12512/15258)
+2026-12-06T03:25:21.3849962Z Updating files:  83% (12665/15258)
+2026-12-06T03:25:21.4015715Z Updating files:  84% (12817/15258)
+2026-12-06T03:25:21.4121996Z Updating files:  85% (12970/15258)
+2026-12-06T03:25:21.4182162Z Updating files:  86% (13122/15258)
+2026-12-06T03:25:21.4275770Z Updating files:  87% (13275/15258)
+2026-12-06T03:25:21.4344179Z Updating files:  88% (13428/15258)
+2026-12-06T03:25:21.4452427Z Updating files:  89% (13580/15258)
+2026-12-06T03:25:21.4692391Z Updating files:  90% (13733/15258)
+2026-12-06T03:25:21.4832692Z Updating files:  91% (13885/15258)
+2026-12-06T03:25:21.4908901Z Updating files:  92% (14038/15258)
+2026-12-06T03:25:21.5002334Z Updating files:  93% (14190/15258)
+2026-12-06T03:25:21.5208721Z Updating files:  94% (14343/15258)
+2026-12-06T03:25:21.5432482Z Updating files:  95% (14496/15258)
+2026-12-06T03:25:21.5557876Z Updating files:  96% (14648/15258)
+2026-12-06T03:25:21.5655666Z Updating files:  97% (14801/15258)
+2026-12-06T03:25:21.5975930Z Updating files:  98% (14953/15258)
+2026-12-06T03:25:21.6444784Z Updating files:  99% (15106/15258)
+2026-12-06T03:25:21.6445431Z Updating files: 100% (15258/15258)
+2026-12-06T03:25:21.6446006Z Updating files: 100% (15258/15258), done.
+2026-12-06T03:25:21.6777588Z ##[group]Run eval "$BUILD"
+2026-12-06T03:25:21.6777894Z [36;1meval "$BUILD"[0m
+2026-12-06T03:25:21.6822073Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-06T03:25:21.6822423Z env:
+2026-12-06T03:25:21.6822691Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:25:21.6823112Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:25:21.6823733Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:25:21.6824105Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:25:21.6824480Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:25:21.6824851Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:25:21.6825200Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:25:21.6825499Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:25:21.6833099Z   BUILD: rc=0
+bash -euo pipefail > /tmp/l8-build.log 2>&1 <<'EOF' || rc=$?
+# the builder checks out without submodules: fm1-base (base/) and its felucca-bsp (base/bsp/), at the
+# commits this one links (.gitmodules: the forks)
+git submodule update --init --recursive
+# the fonts' OpenType features (base/tools/gen_font.py): Pillow's raqm, which loads the system's FriBiDi
+# (as LOOM-8's own release.yml)
+sudo apt-get install -y -qq libfribidi0
+python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+if [[ "$GITHUB_REF" == refs/tags/loom8-v* ]]; then rel=(--release "${GITHUB_REF_NAME#loom8-v}"); else rel=(); fi
+BOARD=smk37 ./build.sh "${rel[@]}"
+# the Pro image's functions by address, into the log (the ci-log branch keeps it): a crash's pc and rets
+# (fm1_remote.py log) looked up against the build that crashed
+python3 tools/elf_funcs.py "$(ls app/build/*.elf | head -1)" || true
+# no radio on the SMK-37 yet: a build with Bluetooth in it stops here
+if grep -E '^parts ' /tmp/l8-build.log | tail -1 | sed 's/(not built in.*//' | grep -q Bluetooth; then
+  echo "the SMK-37 build has Bluetooth in it: it must not"; exit 1; fi
+BOARD=smk37 MODEL=elite ./build.sh "${rel[@]}"
+BOARD=smk37 MODEL=mke ./build.sh "${rel[@]}"
+# the download: the three packages, the installer and the backup tool, and a note on where to start
+mkdir -p build/loom8
+cp app/build/*-smk37*.fwsc base/tools/fm1_install.py base/tools/fm1ports.py tools/smk37_backup.py tools/smk37_rescue.py \
+  base/tools/fm1_remote.py tools/START-HERE.txt build/loom8/
+# (the tools as they sit in the download, nothing else beside them: each must start)
+(cd build/loom8 && PYTHONDONTWRITEBYTECODE=1 python3 fm1_install.py --help > /dev/null && PYTHONDONTWRITEBYTECODE=1 python3 smk37_backup.py --help > /dev/null && PYTHONDONTWRITEBYTECODE=1 python3 smk37_rescue.py --help > /dev/null && rm -rf __pycache__)
+EOF
+cat /tmp/l8-build.log
+# the sizes as a note on the run's page (the image against the SMK-37's app slot, 619,520 B; the factory
+# samples), readable where the full log isn't
+grep -E "image [0-9]+ B; RAM|^samples: " /tmp/l8-build.log | while read -r l; do
+  echo "::notice title=Size::$l"
+done || true
+if [ "$rc" != 0 ]; then
+  echo "::error title=Build failed::$(tail -n 60 /tmp/l8-build.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  exit "$rc"
+fi
+
+2026-12-06T03:25:21.6840546Z ##[endgroup]
+2026-12-06T03:26:13.3515331Z Submodule 'base' (https://github.com/durutti320/fm1-base) registered for path 'base'
+2026-12-06T03:26:13.3517507Z Cloning into '/home/runner/work/fm1-loom/fm1-loom/base'...
+2026-12-06T03:26:13.3520149Z Submodule path 'base': checked out 'f11611271e27372f3764ecbb22e4302a79449bb8'
+2026-12-06T03:26:13.3523830Z Submodule 'bsp' (https://github.com/durutti320/felucca-bsp) registered for path 'base/bsp'
+2026-12-06T03:26:13.3524806Z Cloning into '/home/runner/work/fm1-loom/fm1-loom/base/bsp'...
+2026-12-06T03:26:13.3525647Z Submodule path 'base/bsp': checked out 'c0f2c5a2a1a1368a096348853bed5802374dc4d8'
+2026-12-06T03:26:13.3527055Z app/dsp/synth.c:130:26: warning: unused variable 'WTNAME_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3528238Z static const char *const WTNAME_N[WT_NTABLE] = {"shapes", "nasal", "grit", "vocal", "spiral", "fold", "octaves",
+2026-12-06T03:26:13.3529108Z                          ^
+2026-12-06T03:26:13.3529751Z app/dsp/synth.c:142:26: warning: unused variable 'CANE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3530809Z static const char *const CANE_N[NCANE] = {"pluck", "bow", "reed", "flute", "bell", "drum"};   /* (dsp/braids.h) */
+2026-12-06T03:26:13.3532318Z                          ^
+2026-12-06T03:26:13.3532956Z app/dsp/synth.c:143:26: warning: unused variable 'VOILE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3533909Z static const char *const VOILE_N[NVOILE] = {"vosim", "vowel", "choir", "whisper"};
+2026-12-06T03:26:13.3534583Z                          ^
+2026-12-06T03:26:13.3535265Z app/dsp/synth.c:3608:24: warning: unused variable 'KNIT_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3536406Z static const tp_info_t KNIT_X_P[4] = {{"osc 2", 40, 88, 64, PK_BIPST, 0}, {"level", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3537181Z                        ^
+2026-12-06T03:26:13.3537735Z app/dsp/synth.c:3617:24: warning: unused variable 'RAYON_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3538461Z static const tp_info_t RAYON_X_P[4] = {{"fall", 0, 127, 0, PK_NUM, 0}, {"floor", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3539022Z                        ^
+2026-12-06T03:26:13.3539396Z 5 warnings generated.
+2026-12-06T03:26:13.3539779Z font T: BarlowSemiCondensed-SemiBold.ttf 10px h 12, digit adv 5, 3600 B
+2026-12-06T03:26:13.3540271Z font XS: BarlowSemiCondensed-SemiBold.ttf 12px h 15, digit adv 6, 7005 B
+2026-12-06T03:26:13.3540738Z font S: BarlowSemiCondensed-Medium.ttf 15px h 16, digit adv 7, 8576 B
+2026-12-06T03:26:13.3541220Z font B: BarlowSemiCondensed-Bold.ttf 15px h 16, digit adv 8, 8752 B
+2026-12-06T03:26:13.3542268Z font M: BarlowSemiCondensed-SemiBold.ttf 23px h 24, digit adv 12, 11832 B
+2026-12-06T03:26:13.3543152Z font L: BarlowSemiCondensed-Bold.ttf 31px h 32, digit adv 16, 19776 B
+2026-12-06T03:26:13.3543805Z font set barlow: 60782 B (approx)
+2026-12-06T03:26:13.3544587Z words: 196 own + 51 common -> /home/runner/work/fm1-loom/fm1-loom/app/web/words/b7a3be092d.json (5377 B)
+2026-12-06T03:26:13.3545523Z loader: image 9812 B at 0x1c0a800, bss end 0x1c122d4
+2026-12-06T03:26:13.3546031Z loader: ota.bin 8469 B
+2026-12-06T03:26:13.3546496Z font XS: ter-u12n.bdf 12px h 12, digit adv 6, 2127 B (runs)
+2026-12-06T03:26:13.3547146Z font S: ter-u16n.bdf 16px h 16, digit adv 8, 2470 B (runs)
+2026-12-06T03:26:13.3547532Z font B: ter-u16b.bdf 16px h 16, digit adv 8, 2429 B (runs)
+2026-12-06T03:26:13.3547904Z font M: Handjet-Bold.ttf 24px h 25, digit adv 10, 2319 B (runs)
+2026-12-06T03:26:13.3548304Z font L: Handjet-Bold.ttf 32px h 33, digit adv 13, 4751 B (runs)
+2026-12-06T03:26:13.3548627Z font set spider: 14096 B
+2026-12-06T03:26:13.3548898Z samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3549306Z   ok    the resource region: 88444 B (the 909 cymbals, the large type faces)
+2026-12-06T03:26:13.3549869Z size: 632 main-loop functions built for size; 18 in those files reachable from an interrupt keep -Os
+2026-12-06T03:26:13.3550365Z size: dsp/synth.c: 14 functions built for size
+2026-12-06T03:26:13.3550680Z size: dsp/drumline.c: 6 functions built for size
+2026-12-06T03:26:13.3551005Z size: dsp/digisophie.c: 0 functions built for size
+2026-12-06T03:26:13.3551575Z size: dsp/sample.c: 2 functions built for size
+2026-12-06T03:26:13.3552103Z size: dsp/fx.c: 8 functions built for size
+2026-12-06T03:26:13.3552423Z size: dsp/bass303.c: 4 functions built for size
+2026-12-06T03:26:13.3552721Z size: dsp/d909.c: 4 functions built for size
+2026-12-06T03:26:13.3553010Z size: dsp/bench.c: 0 functions built for size
+2026-12-06T03:26:13.3553313Z size: seq/pattern.c: 0 functions built for size
+2026-12-06T03:26:13.3553614Z size: seq/seq.c: 15 functions built for size
+2026-12-06T03:26:13.3553891Z   ok    .ram_text: 4438 insns, no calls
+2026-12-06T03:26:13.3554641Z   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them out of line): eng_run
+2026-12-06T03:26:13.3555265Z   ok    no soft-double routines (single-precision FPU only)
+2026-12-06T03:26:13.3555692Z   ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3556174Z   ok    boot_pack: .ram_text + .data 14920 B stored as 7520 B (LZMA, unpacked at boot)
+2026-12-06T03:26:13.3556798Z   ok    register access: felucca-bsp only (device/, include/ and the app clean)
+2026-12-06T03:26:13.3557734Z parts    USB audio in, backup and restore, the second core, a second USB MIDI port  (not built in: Bluetooth MIDI, Bluetooth MIDI devices, WiFi, USB audio out, screen mirroring, USB MIDI host, velocity and pressure)
+2026-12-06T03:26:13.3558645Z app      /home/runner/work/fm1-loom/fm1-loom/app/build/spider.bin  583472 B
+2026-12-06T03:26:13.3559132Z loader   /home/runner/work/fm1-loom/fm1-loom/app/build/loader/ota.bin  8469 B
+2026-12-06T03:26:13.3559749Z package  /home/runner/work/fm1-loom/fm1-loom/app/build/spider-smk37.fwsc  652585 B, identity SMK-37 Pro_1000
+2026-12-06T03:26:13.3560252Z SYM 01c00000    332 fl_jedec_ram
+2026-12-06T03:26:13.3560502Z SYM 01c0014c    364 fl_status_ram
+2026-12-06T03:26:13.3560748Z SYM 01c002b8    930 fl_erase4k_ram
+2026-12-06T03:26:13.3560992Z SYM 01c0065a    992 fl_prog_ram
+2026-12-06T03:26:13.3561561Z SYM 01c00a3a    424 fl_read_ram
+2026-12-06T03:26:13.3561875Z SYM 01c00be2    130 fm1_clock_set_stock_ram
+2026-12-06T03:26:13.3562161Z SYM 01c00c64    124 fm1_cpu1_main
+2026-12-06T03:26:13.3562403Z SYM 01c00ce0   6476 synth_note_on
+2026-12-06T03:26:13.3562644Z SYM 01c0262c   4976 master_process
+2026-12-06T03:26:13.3562886Z SYM 020004a4     32 fm1__p33_cs
+2026-12-06T03:26:13.3563121Z SYM 020004c4     46 fm1__p33_xfer
+2026-12-06T03:26:13.3563352Z SYM 020004f2     56 fm1__p33_op
+2026-12-06T03:26:13.3563585Z SYM 0200052a     10 fm1_p33_or
+2026-12-06T03:26:13.3563818Z SYM 02000534    104 fm1_reboot
+2026-12-06T03:26:13.3564057Z SYM 0200059c    198 fm1_cpu1_failure
+2026-12-06T03:26:13.3564308Z SYM 02000662     48 fm1_lcd_wait
+2026-12-06T03:26:13.3564544Z SYM 02000692     32 lcd_sync
+2026-12-06T03:26:13.3564766Z SYM 020006b2     44 lcd_cmd
+2026-12-06T03:26:13.3564982Z SYM 020006de     52 lcd_data
+2026-12-06T03:26:13.3565222Z SYM 02000712     86 lcd_window
+2026-12-06T03:26:13.3565437Z SYM 02000768     64 lcd_fill
+2026-12-06T03:26:13.3565653Z SYM 020007a8     50 loom_glyph
+2026-12-06T03:26:13.3565874Z SYM 020007da     32 loom_text_w
+2026-12-06T03:26:13.3566094Z SYM 020007fa     72 cv_begin
+2026-12-06T03:26:13.3566306Z SYM 02000842    442 loom_text
+2026-12-06T03:26:13.3566523Z SYM 020009fc     50 cv_blit
+2026-12-06T03:26:13.3566741Z SYM 02000a2e     98 sys_box
+2026-12-06T03:26:13.3566961Z SYM 02000a90     38 hexs
+2026-12-06T03:26:13.3567171Z SYM 02000ab6    794 fm1_fault_c
+2026-12-06T03:26:13.3567397Z SYM 02000dd0    184 memset
+2026-12-06T03:26:13.3567613Z SYM 02000e88    196 memcpy
+2026-12-06T03:26:13.3567827Z SYM 02000f4c     24 memcmp
+2026-12-06T03:26:13.3568045Z SYM 02000f64     64 plat_buttons
+2026-12-06T03:26:13.3568277Z SYM 02000fa4     26 plat_keys
+2026-12-06T03:26:13.3568502Z SYM 02000fbe     28 fm1_enc_take
+2026-12-06T03:26:13.3568731Z SYM 02000fda     54 plat_enc
+2026-12-06T03:26:13.3568957Z SYM 02001010    148 plat_lights
+2026-12-06T03:26:13.3569193Z SYM 020010a4     14 plat_smk_buttons
+2026-12-06T03:26:13.3569452Z SYM 020010b2     32 plat_key_vel
+2026-12-06T03:26:13.3569689Z SYM 020010d2     24 plat_key_touch
+2026-12-06T03:26:13.3569931Z SYM 020010ea     48 plat_key_last
+2026-12-06T03:26:13.3570165Z SYM 0200111a     56 plat_pad
+2026-12-06T03:26:13.3570383Z SYM 02001152     92 plat_outer
+2026-12-06T03:26:13.3570609Z SYM 020011ae     26 plat_k1_raw
+2026-12-06T03:26:13.3570837Z SYM 020011c8     22 plat_k1_enc
+2026-12-06T03:26:13.3571061Z SYM 020011de     26 plat_fader
+2026-12-06T03:26:13.3571282Z SYM 020011f8     12 plat_bend
+2026-12-06T03:26:13.3571878Z SYM 02001204     10 plat_modw
+2026-12-06T03:26:13.3572265Z SYM 0200120e     20 plat_pedal
+2026-12-06T03:26:13.3572503Z SYM 02001222     60 plat_pad_rgb
+2026-12-06T03:26:13.3572737Z SYM 0200125e    162 padled_flush
+2026-12-06T03:26:13.3572973Z SYM 02001300     38 plat_lock
+2026-12-06T03:26:13.3573207Z SYM 02001326     74 plat_unlock
+2026-12-06T03:26:13.3573437Z SYM 02001370      8 fm1_wdt_feed
+2026-12-06T03:26:13.3573662Z SYM 02001378      4 ota_idle
+2026-12-06T03:26:13.3574016Z SYM 0200137c    184 ota_wire_send
+2026-12-06T03:26:13.3574257Z SYM 02001434      4 plat_sysex_send
+2026-12-06T03:26:13.3574504Z SYM 02001438     26 plat_in
+2026-12-06T03:26:13.3574720Z SYM 02001452     76 plat_data
+2026-12-06T03:26:13.3574955Z SYM 0200149e     24 audio_silence
+2026-12-06T03:26:13.3575185Z SYM 020014b6     10 fl_far
+2026-12-06T03:26:13.3575392Z SYM 020014c0     28 fl_erase4k
+2026-12-06T03:26:13.3575623Z SYM 020014dc     70 smk_stock_release
+2026-12-06T03:26:13.3575877Z SYM 02001522    108 plat_data_erase
+2026-12-06T03:26:13.3576112Z SYM 0200158e     68 fl_write
+2026-12-06T03:26:13.3576333Z SYM 020015d2    136 plat_data_write
+2026-12-06T03:26:13.3576564Z SYM 0200165a      8 ota_wr16
+2026-12-06T03:26:13.3576776Z SYM 02001662     18 ota_wr32
+2026-12-06T03:26:13.3576994Z SYM 02001674     56 ota_pack7
+2026-12-06T03:26:13.3577219Z SYM 020016ac     84 ota_send_msg
+2026-12-06T03:26:13.3577449Z SYM 02001700     34 ota_frame_get
+2026-12-06T03:26:13.3577683Z SYM 02001722     14 ota_frame_done
+2026-12-06T03:26:13.3577917Z SYM 02001730     10 ota_rd16
+2026-12-06T03:26:13.3578131Z SYM 0200173a     16 ota_rd24
+2026-12-06T03:26:13.3578346Z SYM 0200174a    148 ota_take
+2026-12-06T03:26:13.3578570Z SYM 020017de     48 ota_reply_identity
+2026-12-06T03:26:13.3578818Z SYM 0200180e     16 ota_rd32
+2026-12-06T03:26:13.3579035Z SYM 0200181e    224 ota_read
+2026-12-06T03:26:13.3579257Z SYM 020018fe     12 usb_midi_out_ready
+2026-12-06T03:26:13.3579512Z SYM 0200190a     54 plat_midi_out_room
+2026-12-06T03:26:13.3579767Z SYM 02001940     58 midi_counted
+2026-12-06T03:26:13.3579999Z SYM 0200197a     96 plat_midi_in
+2026-12-06T03:26:13.3580239Z SYM 020019da     54 midi_out_event
+2026-12-06T03:26:13.3580481Z SYM 02001a10     76 plat_midi_send
+2026-12-06T03:26:13.3580721Z SYM 02001a5c      6 plat_midi_out
+2026-12-06T03:26:13.3580956Z SYM 02001a62     50 plat_midi2_in
+2026-12-06T03:26:13.3581187Z SYM 02001a94     22 plat_usb_lost
+2026-12-06T03:26:13.3581677Z SYM 02001aaa     16 st_sector
+2026-12-06T03:26:13.3582012Z SYM 02001aba     62 st_read
+2026-12-06T03:26:13.3582233Z SYM 02001af8     48 st_crc32
+2026-12-06T03:26:13.3582457Z SYM 02001b28     72 st_head
+2026-12-06T03:26:13.3582671Z SYM 02001b70     54 st_body
+2026-12-06T03:26:13.3582882Z SYM 02001ba6    128 st_current
+2026-12-06T03:26:13.3583112Z SYM 02001c26     82 plat_store_load
+2026-12-06T03:26:13.3583356Z SYM 02001c78     70 st_erase
+2026-12-06T03:26:13.3583577Z SYM 02001cbe     64 st_prog
+2026-12-06T03:26:13.3583800Z SYM 02001cfe    270 plat_store_save
+2026-12-06T03:26:13.3584041Z SYM 02001e0c     18 fm1__dbg_unlock
+2026-12-06T03:26:13.3584279Z SYM 02001e1e     18 fm1__dbg_lock
+2026-12-06T03:26:13.3584511Z SYM 02001e30    556 plat_cpu2_set
+2026-12-06T03:26:13.3584751Z SYM 0200205c     12 plat_cpu2_on
+2026-12-06T03:26:13.3584986Z SYM 02002068     38 fm1_cpu1_retire
+2026-12-06T03:26:13.3585226Z SYM 0200208e     98 plat_cpu2_run
+2026-12-06T03:26:13.3585461Z SYM 020020f0     96 plat_cpu2_wait
+2026-12-06T03:26:13.3585699Z SYM 02002150     52 plat_cpu2_busy
+2026-12-06T03:26:13.3585933Z SYM 02002184     50 bd_put
+2026-12-06T03:26:13.3586144Z SYM 020021b6    100 btdev_page
+2026-12-06T03:26:13.3586364Z SYM 0200221a     48 btdev_event
+2026-12-06T03:26:13.3586586Z SYM 0200224a     22 btdev_word
+2026-12-06T03:26:13.3586806Z SYM 02002260     44 engine_cc_take
+2026-12-06T03:26:13.3587037Z SYM 0200228c     34 engine_slice_now
+2026-12-06T03:26:13.3587289Z SYM 020022ae     32 engine_core2_state
+2026-12-06T03:26:13.3587532Z SYM 020022ce    290 engine_load
+2026-12-06T03:26:13.3587752Z SYM 020023f0     72 cq_put
+2026-12-06T03:26:13.3587964Z SYM 02002438     64 engine_set
+2026-12-06T03:26:13.3588327Z SYM 02002478     64 engine_set_all
+2026-12-06T03:26:13.3588561Z SYM 020024b8     30 engine_key
+2026-12-06T03:26:13.3588786Z SYM 020024d6     10 engine_keys_off
+2026-12-06T03:26:13.3589022Z SYM 020024e0     30 engine_repeat
+2026-12-06T03:26:13.3589255Z SYM 020024fe     14 engine_repeat_rate
+2026-12-06T03:26:13.3589499Z SYM 0200250c     30 engine_punch
+2026-12-06T03:26:13.3589946Z SYM 0200252a     22 engine_brain_key
+2026-12-06T03:26:13.3590187Z SYM 02002540     20 engine_master
+2026-12-06T03:26:13.3590409Z SYM 02002554     76 engine_fx
+2026-12-06T03:26:13.3590629Z SYM 020025a0     10 engine_panic
+2026-12-06T03:26:13.3590859Z SYM 020025aa     10 engine_metronome
+2026-12-06T03:26:13.3591097Z SYM 020025b4     26 engine_tempo
+2026-12-06T03:26:13.3591507Z SYM 020025ce     18 engine_groove
+2026-12-06T03:26:13.3591771Z SYM 020025e0     34 engine_scene
+2026-12-06T03:26:13.3592000Z SYM 02002602     36 engine_transport
+2026-12-06T03:26:13.3592237Z SYM 02002626     92 engine_live
+2026-12-06T03:26:13.3592465Z SYM 02002682     28 engine_bend
+2026-12-06T03:26:13.3592725Z SYM 0200269e     10 engine_glfo_now
+2026-12-06T03:26:13.3592966Z SYM 020026a8     94 dl_filter_update
+2026-12-06T03:26:13.3593203Z SYM 02002706     12 zerof
+2026-12-06T03:26:13.3593421Z SYM 02002712      6 eng_midi_out
+2026-12-06T03:26:13.3593644Z SYM 02002718    106 midi_knob_cc
+2026-12-06T03:26:13.3593877Z SYM 02002782     26 midi_cc_forget
+2026-12-06T03:26:13.3594115Z SYM 0200279c     36 dl_drop
+2026-12-06T03:26:13.3594329Z SYM 020027c0    124 dl_take
+2026-12-06T03:26:13.3594543Z SYM 0200283c     86 aux_changed
+2026-12-06T03:26:13.3594764Z SYM 02002892     34 midi_track
+2026-12-06T03:26:13.3594984Z SYM 020028b4     40 ccq_put
+2026-12-06T03:26:13.3595200Z SYM 020028dc     10 dsp_far
+2026-12-06T03:26:13.3595407Z SYM 020028e6    212 core2_job
+2026-12-06T03:26:13.3595625Z SYM 020029ba    178 fx_job_timed
+2026-12-06T03:26:13.3595851Z SYM 02002a6c    166 mst_finish
+2026-12-06T03:26:13.3596073Z SYM 02002b12     80 eng_master_key
+2026-12-06T03:26:13.3596304Z SYM 02002b62     94 s_note_on
+2026-12-06T03:26:13.3596517Z SYM 02002bc0     54 s_note_off
+2026-12-06T03:26:13.3596738Z SYM 02002bf6     54 pump_drum
+2026-12-06T03:26:13.3596955Z SYM 02002c2c    354 s_drum
+2026-12-06T03:26:13.3597170Z SYM 02002d8e    216 s_lock
+2026-12-06T03:26:13.3597385Z SYM 02002e66     16 s_bend
+2026-12-06T03:26:13.3597590Z SYM 02002e76     60 s_midi
+2026-12-06T03:26:13.3597800Z SYM 02002eb2     16 s_step
+2026-12-06T03:26:13.3598006Z SYM 02002ec2     68 s_metro
+2026-12-06T03:26:13.3598217Z SYM 02002f06     32 s_pan
+2026-12-06T03:26:13.3598427Z SYM 02002f26     48 s_drum_off
+2026-12-06T03:26:13.3598642Z SYM 02002f56     70 s_ghost
+2026-12-06T03:26:13.3598852Z SYM 02002f9c    316 la_play
+2026-12-06T03:26:13.3599062Z SYM 020030d8     28 fm_floorf
+2026-12-06T03:26:13.3599279Z SYM 020030f4     98 fm_sin_pi
+2026-12-06T03:26:13.3599499Z SYM 02003156     36 fm_sin_turns
+2026-12-06T03:26:13.3599726Z SYM 0200317a     92 fx_done
+2026-12-06T03:26:13.3599938Z SYM 020031d6     24 tp_level_gain
+2026-12-06T03:26:13.3600173Z SYM 020031ee     14 glide_set
+2026-12-06T03:26:13.3600392Z SYM 020031fc     98 add_glide
+2026-12-06T03:26:13.3600610Z SYM 0200325e     84 meter
+2026-12-06T03:26:13.3600813Z SYM 020032b2     82 c2_late
+2026-12-06T03:26:13.3601018Z SYM 02003304     20 add_in
+2026-12-06T03:26:13.3601222Z SYM 02003318     68 la_put
+2026-12-06T03:26:13.3601675Z SYM 0200335c   6370 engine_render
+2026-12-06T03:26:13.3601919Z SYM 02004c3e     10 plat_cycles
+2026-12-06T03:26:13.3602156Z SYM 02004c48    118 mst_job
+2026-12-06T03:26:13.3602377Z SYM 02004cbe    508 engine_init
+2026-12-06T03:26:13.3602605Z SYM 02004eba     20 engine_fx_has
+2026-12-06T03:26:13.3602840Z SYM 02004ece     98 apply_preset
+2026-12-06T03:26:13.3603094Z SYM 02004f30    216 project_random_sounds
+2026-12-06T03:26:13.3603367Z SYM 02005008     54 project_device_get
+2026-12-06T03:26:13.3603621Z SYM 0200503e     60 project_device_put
+2026-12-06T03:26:13.3603866Z SYM 0200507a     38 set_name
+2026-12-06T03:26:13.3604088Z SYM 020050a0    314 track_sound_new
+2026-12-06T03:26:13.3604466Z SYM 020051da     38 glfo_defaults
+2026-12-06T03:26:13.3604711Z SYM 02005200    500 project_defaults
+2026-12-06T03:26:13.3604955Z SYM 020053f4     30 slot_objects
+2026-12-06T03:26:13.3605179Z SYM 02005412     36 hash_of
+2026-12-06T03:26:13.3605388Z SYM 02005436     24 get32
+2026-12-06T03:26:13.3605594Z SYM 0200544e      4 scratch8
+2026-12-06T03:26:13.3605928Z SYM 02005452    144 lz_decompress
+2026-12-06T03:26:13.3606157Z SYM 020054e2     20 map8
+2026-12-06T03:26:13.3606365Z SYM 020054f6    150 keys_fix
+2026-12-06T03:26:13.3606596Z SYM 0200558c    116 plat_store_load_prev
+2026-12-06T03:26:13.3606853Z SYM 02005600     44 stream_obj_load
+2026-12-06T03:26:13.3607088Z SYM 0200562c    144 st_get
+2026-12-06T03:26:13.3607303Z SYM 020056bc     14 bits8
+2026-12-06T03:26:13.3607510Z SYM 020056ca     10 wv_mask
+2026-12-06T03:26:13.3607721Z SYM 020056d4     54 crc32_of
+2026-12-06T03:26:13.3607935Z SYM 0200570a    924 load_stream
+2026-12-06T03:26:13.3608158Z SYM 02005aa6     14 kit_mask
+2026-12-06T03:26:13.3608380Z SYM 02005ab4     34 lane_is_note
+2026-12-06T03:26:13.3608609Z SYM 02005ad6   2008 project_load
+2026-12-06T03:26:13.3608838Z SYM 020062ae     34 count_next
+2026-12-06T03:26:13.3609056Z SYM 020062d0     26 lz_hash
+2026-12-06T03:26:13.3609271Z SYM 020062ea     34 lz_match_len
+2026-12-06T03:26:13.3609496Z SYM 0200630c     68 lz_literals
+2026-12-06T03:26:13.3609729Z SYM 02006350    316 lz_compress
+2026-12-06T03:26:13.3609948Z SYM 0200648c     16 put32
+2026-12-06T03:26:13.3610165Z SYM 0200649c     96 settings_pack
+2026-12-06T03:26:13.3610401Z SYM 020064fc      4 loom_store_save
+2026-12-06T03:26:13.3610638Z SYM 02006500     96 save_buf
+2026-12-06T03:26:13.3610853Z SYM 02006560     50 st_flush
+2026-12-06T03:26:13.3611072Z SYM 02006592    532 project_write
+2026-12-06T03:26:13.3611303Z SYM 020067a6    128 project_save
+2026-12-06T03:26:13.3611899Z SYM 02006826    100 project_last_slot
+2026-12-06T03:26:13.3612186Z SYM 0200688a     74 project_touch
+2026-12-06T03:26:13.3612449Z SYM 020068d4     70 project_exists
+2026-12-06T03:26:13.3612694Z SYM 0200691a    420 presets_load
+2026-12-06T03:26:13.3612930Z SYM 02006abe    158 presets_image
+2026-12-06T03:26:13.3613168Z SYM 02006b5c     18 presets_save
+2026-12-06T03:26:13.3613397Z SYM 02006b6e    154 kit_load
+2026-12-06T03:26:13.3613619Z SYM 02006c08     96 kit_save
+2026-12-06T03:26:13.3613837Z SYM 02006c68    202 project_apply
+2026-12-06T03:26:13.3614074Z SYM 02006d32     10 ann_on
+2026-12-06T03:26:13.3614284Z SYM 02006d3c     52 sp_cat
+2026-12-06T03:26:13.3614496Z SYM 02006d70    110 sp_text
+2026-12-06T03:26:13.3614707Z SYM 02006dde    284 ann_send
+2026-12-06T03:26:13.3614925Z SYM 02006efa     66 ann_say
+2026-12-06T03:26:13.3615134Z SYM 02006f3c    154 sp_msg
+2026-12-06T03:26:13.3615346Z SYM 02006fd6     24 upcase
+2026-12-06T03:26:13.3615551Z SYM 02006fee    202 say_as
+2026-12-06T03:26:13.3615758Z SYM 020070b8      6 say
+2026-12-06T03:26:13.3615961Z SYM 020070be      4 ui_say
+2026-12-06T03:26:13.3616168Z SYM 020070c2     40 say_no
+2026-12-06T03:26:13.3616377Z SYM 020070ea     32 ui_warn
+2026-12-06T03:26:13.3616585Z SYM 0200710a     18 sel_trk
+2026-12-06T03:26:13.3616791Z SYM 0200711c     34 is_drum
+2026-12-06T03:26:13.3616997Z SYM 0200713e     34 is_midi
+2026-12-06T03:26:13.3617218Z SYM 02007160    218 page_name_of
+2026-12-06T03:26:13.3617444Z SYM 0200723a     18 cur_scene
+2026-12-06T03:26:13.3617671Z SYM 0200724c    190 apply_brain
+2026-12-06T03:26:13.3617898Z SYM 0200730a     26 wv_pat
+2026-12-06T03:26:13.3618105Z SYM 02007324     26 wv_rule
+2026-12-06T03:26:13.3618308Z SYM 0200733e     36 wv_from
+2026-12-06T03:26:13.3618512Z SYM 02007362     26 wv_cued
+2026-12-06T03:26:13.3618722Z SYM 0200737c    116 weave_apply
+2026-12-06T03:26:13.3618947Z SYM 020073f0    238 ui_init
+2026-12-06T03:26:13.3619158Z SYM 020074de    104 daw_default
+2026-12-06T03:26:13.3619388Z SYM 02007546     36 daw_class
+2026-12-06T03:26:13.3619614Z SYM 0200756a     34 lsmk_kv_apply
+2026-12-06T03:26:13.3619854Z SYM 0200758c    110 lpd_sus_release
+2026-12-06T03:26:13.3620229Z SYM 020075fa     78 lsmk_drum_off
+2026-12-06T03:26:13.3620467Z SYM 02007648     80 chord_del
+2026-12-06T03:26:13.3620693Z SYM 02007698     10 playing
+2026-12-06T03:26:13.3620905Z SYM 020076a2     30 rec_end
+2026-12-06T03:26:13.3621112Z SYM 020076c0     62 rec_off
+2026-12-06T03:26:13.3621553Z SYM 020076fe     50 daw_note_pkt
+2026-12-06T03:26:13.3621801Z SYM 02007730     16 lsmk_daw_ok
+2026-12-06T03:26:13.3622167Z SYM 02007740     38 inst_trk
+2026-12-06T03:26:13.3622405Z SYM 02007766     16 lsmk_play_trk
+2026-12-06T03:26:13.3622640Z SYM 02007776     42 daw_bank_of
+2026-12-06T03:26:13.3622868Z SYM 020077a0     64 lsmk_daw_touch
+2026-12-06T03:26:13.3623112Z SYM 020077e0     36 lrp_active
+2026-12-06T03:26:13.3623336Z SYM 02007804     14 s_cat
+2026-12-06T03:26:13.3623543Z SYM 02007812     68 num_s
+2026-12-06T03:26:13.3623750Z SYM 02007856     36 lrp_say
+2026-12-06T03:26:13.3623965Z SYM 0200787a    272 lsmk_daw_key
+2026-12-06T03:26:13.3624187Z SYM 0200798a      6 lrp_tx
+2026-12-06T03:26:13.3624395Z SYM 02007990     28 lrp_btn
+2026-12-06T03:26:13.3624615Z SYM 020079ac     90 lrp_pad_up
+2026-12-06T03:26:13.3624839Z SYM 02007a06     18 lrp_pads_up
+2026-12-06T03:26:13.3625058Z SYM 02007a18     64 daw_ent
+2026-12-06T03:26:13.3625265Z SYM 02007a58     20 daw_chan
+2026-12-06T03:26:13.3625481Z SYM 02007a6c     32 daw_cc_pkt
+2026-12-06T03:26:13.3625701Z SYM 02007a8c    172 lsmk_daw_tx
+2026-12-06T03:26:13.3625925Z SYM 02007b38     22 ui_redraw
+2026-12-06T03:26:13.3626145Z SYM 02007b4e     24 lsmk_daw_dirty
+2026-12-06T03:26:13.3626376Z SYM 02007b66    624 lsmk_daw_set
+2026-12-06T03:26:13.3626602Z SYM 02007dd6    292 lsmk_daw_save
+2026-12-06T03:26:13.3626836Z SYM 02007efa     44 lsmk_kv_step
+2026-12-06T03:26:13.3627067Z SYM 02007f26     22 lsmk_daw_cv
+2026-12-06T03:26:13.3627289Z SYM 02007f3c    118 lsmk_daw_knob
+2026-12-06T03:26:13.3627519Z SYM 02007fb2     20 lrp_tap
+2026-12-06T03:26:13.3627739Z SYM 02007fc6    134 lsmk_daw_hit
+2026-12-06T03:26:13.3627965Z SYM 0200804c    104 lrp_query
+2026-12-06T03:26:13.3628187Z SYM 020080b4     28 mcu_connected
+2026-12-06T03:26:13.3628420Z SYM 020080d0     76 daw_kv_vel
+2026-12-06T03:26:13.3628637Z SYM 0200811c     60 lsmk_kit
+2026-12-06T03:26:13.3628849Z SYM 02008158     20 mcu_v14
+2026-12-06T03:26:13.3629063Z SYM 0200816c     62 lpd_read
+2026-12-06T03:26:13.3629288Z SYM 020081aa     20 lpd_trusted
+2026-12-06T03:26:13.3629541Z SYM 020081be     34 lpd_value
+2026-12-06T03:26:13.3629763Z SYM 020081e0     80 lpd_reset
+2026-12-06T03:26:13.3629981Z SYM 02008230     62 lpd_switch
+2026-12-06T03:26:13.3630200Z SYM 0200826e     80 lpd_expr
+2026-12-06T03:26:13.3630419Z SYM 020082be     54 lpd_moved
+2026-12-06T03:26:13.3630638Z SYM 020082f4     36 mcu_rel_pkt
+2026-12-06T03:26:13.3631254Z SYM 02008318     56 lsmk_daw_redraw
+2026-12-06T03:26:13.3631842Z SYM 02008350     10 loom_begin
+2026-12-06T03:26:13.3632223Z SYM 0200835a     40 text_r
+2026-12-06T03:26:13.3632601Z SYM 02008382    104 cv_rect
+2026-12-06T03:26:13.3632921Z SYM 020083ea    132 lsmk_kv_last
+2026-12-06T03:26:13.3633302Z SYM 0200846e     20 hash_s
+2026-12-06T03:26:13.3633619Z SYM 02008482     46 text_c
+2026-12-06T03:26:13.3633955Z SYM 020084b0    234 lsmk_daw_name
+2026-12-06T03:26:13.3634434Z SYM 0200859a     16 num_i
+2026-12-06T03:26:13.3634749Z SYM 020085aa     26 trk_ink
+2026-12-06T03:26:13.3635112Z SYM 020085c4   2342 lsmk_daw_draw
+2026-12-06T03:26:13.3635446Z SYM 02008eea     22 lrp_hash
+2026-12-06T03:26:13.3635750Z SYM 02008f00     46 f_sqrt1
+2026-12-06T03:26:13.3636165Z SYM 02008f2e    148 cv_blend
+2026-12-06T03:26:13.3636486Z SYM 02008fc2    344 cv_round
+2026-12-06T03:26:13.3636831Z SYM 0200911a     62 cv_frame
+2026-12-06T03:26:13.3637173Z SYM 02009158    106 mcu_name
+2026-12-06T03:26:13.3637490Z SYM 020091c2     22 mcu_lit
+2026-12-06T03:26:13.3654157Z SYM 020091d8     80 text_fit
+2026-12-06T03:26:13.3654449Z SYM 02009228   7756 lsmk_daw_frame
+2026-12-06T03:26:13.3654709Z SYM 0200b074     42 lsmk_nr_held
+2026-12-06T03:26:13.3654954Z SYM 0200b09e    128 lsmk_nr_set
+2026-12-06T03:26:13.3655207Z SYM 0200b11e     56 lsmk_pads_steps
+2026-12-06T03:26:13.3655662Z SYM 0200b156     36 solo_end
+2026-12-06T03:26:13.3655955Z SYM 0200b17a     28 mark_dirty
+2026-12-06T03:26:13.3656214Z SYM 0200b196     94 set_mute
+2026-12-06T03:26:13.3656454Z SYM 0200b1f4     44 solo_begin
+2026-12-06T03:26:13.3656683Z SYM 0200b220     24 cur_pat
+2026-12-06T03:26:13.3656906Z SYM 0200b238     34 tpat
+2026-12-06T03:26:13.3657130Z SYM 0200b25a     64 ann_later
+2026-12-06T03:26:13.3657502Z SYM 0200b29a    136 step_rec_move
+2026-12-06T03:26:13.3657753Z SYM 0200b322     36 step_rec_key_up
+2026-12-06T03:26:13.3658004Z SYM 0200b346     58 chord_add
+2026-12-06T03:26:13.3658228Z SYM 0200b380     84 undo_run
+2026-12-06T03:26:13.3658454Z SYM 0200b3d4     78 lanes_get
+2026-12-06T03:26:13.3658678Z SYM 0200b422     82 undo_pat
+2026-12-06T03:26:13.3658896Z SYM 0200b474     26 undo_keep
+2026-12-06T03:26:13.3659127Z SYM 0200b48e     54 lane_drop_empty
+2026-12-06T03:26:13.3659376Z SYM 0200b4c4     64 hit_sound_off
+2026-12-06T03:26:13.3659614Z SYM 0200b504    226 step_rec_key
+2026-12-06T03:26:13.3659848Z SYM 0200b5e6    136 outer_note
+2026-12-06T03:26:13.3660071Z SYM 0200b66e     34 lsmk_sus_on
+2026-12-06T03:26:13.3660302Z SYM 0200b690     88 lsmk_sus_off
+2026-12-06T03:26:13.3660534Z SYM 0200b6e8     24 lsmk_ca_par
+2026-12-06T03:26:13.3660754Z SYM 0200b700    100 undo_sounds
+2026-12-06T03:26:13.3660974Z SYM 0200b764      6 undo_sound
+2026-12-06T03:26:13.3661191Z SYM 0200b76a     20 s_eq
+2026-12-06T03:26:13.3661677Z SYM 0200b77e     18 sound_reset
+2026-12-06T03:26:13.3661905Z SYM 0200b790     38 page_group
+2026-12-06T03:26:13.3662123Z SYM 0200b7b6     20 dm_knobs
+2026-12-06T03:26:13.3662340Z SYM 0200b7ca     92 kit_x_page
+2026-12-06T03:26:13.3662561Z SYM 0200b826     78 x_page
+2026-12-06T03:26:13.3662777Z SYM 0200b874     48 pl_type
+2026-12-06T03:26:13.3662991Z SYM 0200b8a4     34 is_acid
+2026-12-06T03:26:13.3663205Z SYM 0200b8c6    190 group_n
+2026-12-06T03:26:13.3663414Z SYM 0200b984    266 grp_page
+2026-12-06T03:26:13.3663633Z SYM 0200ba8e     44 grp_index
+2026-12-06T03:26:13.3663856Z SYM 0200baba     78 apply_aux
+2026-12-06T03:26:13.3664078Z SYM 0200bb08     30 cc_from
+2026-12-06T03:26:13.3664288Z SYM 0200bb26     30 cc_out
+2026-12-06T03:26:13.3664494Z SYM 0200bb44     22 cc_send
+2026-12-06T03:26:13.3664702Z SYM 0200bb5a    910 set_tp
+2026-12-06T03:26:13.3664921Z SYM 0200bee8    110 step_rec_start
+2026-12-06T03:26:13.3665164Z SYM 0200bf56    152 track_select
+2026-12-06T03:26:13.3665404Z SYM 0200bfee    188 page_button
+2026-12-06T03:26:13.3665641Z SYM 0200c0aa    136 lsmk_macro_par
+2026-12-06T03:26:13.3665872Z SYM 0200c132    128 lsmk_set_by
+2026-12-06T03:26:13.3666091Z SYM 0200c1b2     18 count_in
+2026-12-06T03:26:13.3666306Z SYM 0200c1c4     56 rec_begin
+2026-12-06T03:26:13.3666529Z SYM 0200c1fc    448 play_press
+2026-12-06T03:26:13.3666750Z SYM 0200c3bc     52 ask_end
+2026-12-06T03:26:13.3666962Z SYM 0200c3f0     14 home_held
+2026-12-06T03:26:13.3667183Z SYM 0200c3fe     18 swap_bytes
+2026-12-06T03:26:13.3667404Z SYM 0200c410     16 step_shown
+2026-12-06T03:26:13.3667626Z SYM 0200c420     30 kit_has
+2026-12-06T03:26:13.3667858Z SYM 0200c43e     84 sim_bta_state
+2026-12-06T03:26:13.3668090Z SYM 0200c492     70 list_add
+2026-12-06T03:26:13.3668302Z SYM 0200c4d8     38 list_note
+2026-12-06T03:26:13.3668526Z SYM 0200c4fe     52 sim_bta_known
+2026-12-06T03:26:13.3668757Z SYM 0200c532     70 bt_state_word
+2026-12-06T03:26:13.3669005Z SYM 0200c578     50 sim_bta_found
+2026-12-06T03:26:13.3669240Z SYM 0200c5aa     84 list_clip_step
+2026-12-06T03:26:13.3669474Z SYM 0200c5fe     56 note_name
+2026-12-06T03:26:13.3669701Z SYM 0200c636     74 pat_first_empty
+2026-12-06T03:26:13.3669951Z SYM 0200c680     10 list_head
+2026-12-06T03:26:13.3670178Z SYM 0200c68a     46 rhythm_kit
+2026-12-06T03:26:13.3670400Z SYM 0200c6b8     22 kit_name
+2026-12-06T03:26:13.3670627Z SYM 0200c6ce     70 proj_slot_text
+2026-12-06T03:26:13.3670865Z SYM 0200c714     16 fx_pick_type
+2026-12-06T03:26:13.3671092Z SYM 0200c724     72 fx_label
+2026-12-06T03:26:13.3671504Z SYM 0200c76c     30 fx_pick_of
+2026-12-06T03:26:13.3671807Z SYM 0200c78a     50 ftype_param
+2026-12-06T03:26:13.3672173Z SYM 0200c7bc     86 kit_label
+2026-12-06T03:26:13.3672405Z SYM 0200c812     46 list_midi_out
+2026-12-06T03:26:13.3672652Z SYM 0200c840    150 preset_pick_eng
+2026-12-06T03:26:13.3672916Z SYM 0200c8d6     22 bt_dev_text
+2026-12-06T03:26:13.3673146Z SYM 0200c8ec     52 rec_settings
+2026-12-06T03:26:13.3673374Z SYM 0200c920     38 kv
+2026-12-06T03:26:13.3673694Z SYM 0200c946     34 kname
+2026-12-06T03:26:13.3673905Z SYM 0200c968     24 kn
+2026-12-06T03:26:13.3674112Z SYM 0200c980    568 tp_page_param
+2026-12-06T03:26:13.3674347Z SYM 0200cbb8    114 short_name
+2026-12-06T03:26:13.3674569Z SYM 0200cc2a    156 ktp_val
+2026-12-06T03:26:13.3674785Z SYM 0200ccc6     96 ktp
+2026-12-06T03:26:13.3674994Z SYM 0200cd26     64 hit_edits
+2026-12-06T03:26:13.3675213Z SYM 0200cd66     22 hit_of_step
+2026-12-06T03:26:13.3675443Z SYM 0200cd7c     72 hit_get
+2026-12-06T03:26:13.3675663Z SYM 0200cdc4     80 hit_view
+2026-12-06T03:26:13.3675883Z SYM 0200ce14    292 comp_val_text
+2026-12-06T03:26:13.3676120Z SYM 0200cf38     24 step_len_q
+2026-12-06T03:26:13.3676345Z SYM 0200cf50     82 quarters_text
+2026-12-06T03:26:13.3676579Z SYM 0200cfa2     14 s_len
+2026-12-06T03:26:13.3676793Z SYM 0200cfb0     30 step_len_code
+2026-12-06T03:26:13.3677023Z SYM 0200cfce     20 mst_base
+2026-12-06T03:26:13.3677246Z SYM 0200cfe2     46 tempo_text
+2026-12-06T03:26:13.3677467Z SYM 0200d010    102 fm_exp2_nf
+2026-12-06T03:26:13.3677696Z SYM 0200d076     54 fm_exp2f
+2026-12-06T03:26:13.3677917Z SYM 0200d0ac     32 theme_ix
+2026-12-06T03:26:13.3678141Z SYM 0200d0cc   4150 page_knobs
+2026-12-06T03:26:13.3678369Z SYM 0200e102    184 list_page_knobs
+2026-12-06T03:26:13.3678609Z SYM 0200e1ba     20 large_type
+2026-12-06T03:26:13.3678841Z SYM 0200e1ce     48 list_page_section
+2026-12-06T03:26:13.3679089Z SYM 0200e1fe   4844 list_build
+2026-12-06T03:26:13.3679305Z SYM 0200f4ea     90 pick_sets
+2026-12-06T03:26:13.3679519Z SYM 0200f544     90 undo_arr
+2026-12-06T03:26:13.3679739Z SYM 0200f59e    136 act_clear_notes
+2026-12-06T03:26:13.3679978Z SYM 0200f626     46 act_clear_locks
+2026-12-06T03:26:13.3680219Z SYM 0200f654     22 pat_kind
+2026-12-06T03:26:13.3680436Z SYM 0200f66a    356 act_paste_pat
+2026-12-06T03:26:13.3680668Z SYM 0200f7ce    454 paste_steps
+2026-12-06T03:26:13.3680890Z SYM 0200f994    346 act_paste
+2026-12-06T03:26:13.3681108Z SYM 0200faee     26 wv_kind
+2026-12-06T03:26:13.3681492Z SYM 0200fb08    490 act_rotate
+2026-12-06T03:26:13.3681741Z SYM 0200fcf2    216 pattern_shift
+2026-12-06T03:26:13.3681974Z SYM 0200fdca     40 cued_pat
+2026-12-06T03:26:13.3682192Z SYM 0200fdf2    120 pattern_pick
+2026-12-06T03:26:13.3682419Z SYM 0200fe6a     64 kit_pack
+2026-12-06T03:26:13.3682640Z SYM 0200feaa    100 kit_apply
+2026-12-06T03:26:13.3682858Z SYM 0200ff0e    100 song_edited
+2026-12-06T03:26:13.3683084Z SYM 0200ff72     88 load_preset
+2026-12-06T03:26:13.3683312Z SYM 0200ffca    138 preset_apply
+2026-12-06T03:26:13.3683535Z SYM 02010054     64 ask
+2026-12-06T03:26:13.3683748Z SYM 02010094    184 do_save_preset
+2026-12-06T03:26:13.3683993Z SYM 0201014c     94 act_save_preset
+2026-12-06T03:26:13.3684226Z SYM 020101aa    284 act_kit
+2026-12-06T03:26:13.3684440Z SYM 020102c6    742 act_rhythm
+2026-12-06T03:26:13.3684658Z SYM 020105ac    162 do_save_kit
+2026-12-06T03:26:13.3684894Z SYM 0201064e     26 step_fresh_if_empty
+2026-12-06T03:26:13.3685154Z SYM 02010668     62 bt_keep
+2026-12-06T03:26:13.3685374Z SYM 020106a6     92 after_load
+2026-12-06T03:26:13.3685603Z SYM 02010702    200 do_load_proj
+2026-12-06T03:26:13.3685833Z SYM 020107ca    172 save_project
+2026-12-06T03:26:13.3686062Z SYM 02010876     62 do_save_slot
+2026-12-06T03:26:13.3686291Z SYM 020108b4     98 act_save_slot
+2026-12-06T03:26:13.3686524Z SYM 02010916     60 sim_bta_on
+2026-12-06T03:26:13.3686765Z SYM 02010952     58 sim_bta_reconnect
+2026-12-06T03:26:13.3687012Z SYM 0201098c     64 bt_audio_set
+2026-12-06T03:26:13.3687234Z SYM 020109cc     52 bt_list
+2026-12-06T03:26:13.3687450Z SYM 02010a00     60 bt_midi_set
+2026-12-06T03:26:13.3687682Z SYM 02010a3c     28 sim_bta_hangup
+2026-12-06T03:26:13.3688048Z SYM 02010a58     64 sim_bta_scan
+2026-12-06T03:26:13.3688284Z SYM 02010a98   5372 action_run
+2026-12-06T03:26:13.3688504Z SYM 02011f94     64 list_sel
+2026-12-06T03:26:13.3688727Z SYM 02011fd4     66 list_key
+2026-12-06T03:26:13.3688940Z SYM 02012016     24 list_rh
+2026-12-06T03:26:13.3689151Z SYM 0201202e     40 list_span
+2026-12-06T03:26:13.3689481Z SYM 02012056    118 list_scroll
+2026-12-06T03:26:13.3689706Z SYM 020120cc     28 list_pickable
+2026-12-06T03:26:13.3689934Z SYM 020120e8     22 hit_plain
+2026-12-06T03:26:13.3690155Z SYM 020120fe    404 hit_intern
+2026-12-06T03:26:13.3690370Z SYM 02012292    334 hit_put
+2026-12-06T03:26:13.3690578Z SYM 020123e0     30 touch
+2026-12-06T03:26:13.3690786Z SYM 020123fe     42 hit_said
+2026-12-06T03:26:13.3690997Z SYM 02012428    996 step_knob
+2026-12-06T03:26:13.3691215Z SYM 0201280c     26 ordinal
+2026-12-06T03:26:13.3691604Z SYM 02012826     20 key_note
+2026-12-06T03:26:13.3691820Z SYM 0201283a    168 weave_key
+2026-12-06T03:26:13.3692041Z SYM 020128e2    184 punch_key
+2026-12-06T03:26:13.3692261Z SYM 0201299a     50 page_btn_held
+2026-12-06T03:26:13.3692486Z SYM 020129cc     48 key_sound
+2026-12-06T03:26:13.3692702Z SYM 020129fc     34 lsmk_key_vel
+2026-12-06T03:26:13.3692934Z SYM 02012a1e    602 keyboard_down
+2026-12-06T03:26:13.3693160Z SYM 02012c78     58 kit_mute_hold
+2026-12-06T03:26:13.3693385Z SYM 02012cb2     40 kit_slot
+2026-12-06T03:26:13.3693615Z SYM 02012cda    132 kit_sound_mute
+2026-12-06T03:26:13.3693847Z SYM 02012d5e    140 scene_go
+2026-12-06T03:26:13.3694063Z SYM 02012dea     74 chord_step
+2026-12-06T03:26:13.3694283Z SYM 02012e34     76 weave_set
+2026-12-06T03:26:13.3694501Z SYM 02012e80     42 recording
+2026-12-06T03:26:13.3694721Z SYM 02012eaa     54 kit_edit_steps
+2026-12-06T03:26:13.3694954Z SYM 02012ee0     94 step_say
+2026-12-06T03:26:13.3695166Z SYM 02012f3e     74 accel
+2026-12-06T03:26:13.3695374Z SYM 02012f88     38 set_tempo_x10
+2026-12-06T03:26:13.3695601Z SYM 02012fae    174 song_knob
+2026-12-06T03:26:13.3695826Z SYM 0201305c     44 undo_master
+2026-12-06T03:26:13.3696054Z SYM 02013088     86 cc_out_master
+2026-12-06T03:26:13.3696282Z SYM 020130de     46 theme_step
+2026-12-06T03:26:13.3696501Z SYM 0201310c   3116 knob
+2026-12-06T03:26:13.3696714Z SYM 02013d38     50 eg_step
+2026-12-06T03:26:13.3696931Z SYM 02013d6a    138 track_step
+2026-12-06T03:26:13.3697152Z SYM 02013df4     20 scene_aim
+2026-12-06T03:26:13.3697375Z SYM 02013e08     12 presets_all
+2026-12-06T03:26:13.3697602Z SYM 02013e14     56 preset_engine
+2026-12-06T03:26:13.3697835Z SYM 02013e4c    472 preset_step
+2026-12-06T03:26:13.3698056Z SYM 02014024    116 fx_pick
+2026-12-06T03:26:13.3698272Z SYM 02014098  15920 input
+2026-12-06T03:26:13.3698480Z SYM 02017ec8     36 cc_scene
+2026-12-06T03:26:13.3698701Z SYM 02017eec     32 midi_rel_delta
+2026-12-06T03:26:13.3698932Z SYM 02017f0c     16 cc_to
+2026-12-06T03:26:13.3699136Z SYM 02017f1c    134 cc_par
+2026-12-06T03:26:13.3699349Z SYM 02017fa2     48 cc_on
+2026-12-06T03:26:13.3699553Z SYM 02017fd2     62 cc_mute
+2026-12-06T03:26:13.3699761Z SYM 02018010     80 ink_mix
+2026-12-06T03:26:13.3699965Z SYM 02018060     24 trk_tint
+2026-12-06T03:26:13.3700178Z SYM 02018078     30 page_trk
+2026-12-06T03:26:13.3700387Z SYM 02018096    154 fm_log2f
+2026-12-06T03:26:13.3700602Z SYM 02018130     36 lin_db
+2026-12-06T03:26:13.3700807Z SYM 02018154    318 alert_box
+2026-12-06T03:26:13.3701023Z SYM 02018292     48 card_find
+2026-12-06T03:26:13.3701234Z SYM 020182c2    142 wrap_do
+2026-12-06T03:26:13.3701657Z SYM 02018350    152 card_end_
+2026-12-06T03:26:13.3701876Z SYM 020183e8     46 smk_name
+2026-12-06T03:26:13.3702086Z SYM 02018416     42 cap_y
+2026-12-06T03:26:13.3702289Z SYM 02018440     28 wrap
+2026-12-06T03:26:13.3702495Z SYM 0201845c    832 list_paint
+2026-12-06T03:26:13.3702714Z SYM 0201879c     50 begin_main
+2026-12-06T03:26:13.3702931Z SYM 020187ce     56 pat_loop
+2026-12-06T03:26:13.3703153Z SYM 02018806     20 step_pos
+2026-12-06T03:26:13.3703364Z SYM 0201881a     26 hash_pat
+2026-12-06T03:26:13.3703716Z SYM 02018834     36 step_slot_set
+2026-12-06T03:26:13.3703955Z SYM 02018858     48 step_on
+2026-12-06T03:26:13.3704164Z SYM 02018888     50 cell_note
+2026-12-06T03:26:13.3704376Z SYM 020188ba     54 par_now
+2026-12-06T03:26:13.3704587Z SYM 020188f0     10 f_abs
+2026-12-06T03:26:13.3704790Z SYM 020188fa     20 f_floor
+2026-12-06T03:26:13.3705004Z SYM 0201890e    360 cv_line_ex
+2026-12-06T03:26:13.3705338Z SYM 02018a76    128 pen_to
+2026-12-06T03:26:13.3705557Z SYM 02018af6    402 draw_sends
+2026-12-06T03:26:13.3705776Z SYM 02018c88     16 sin100
+2026-12-06T03:26:13.3705986Z SYM 02018c98    742 draw_fxtrack
+2026-12-06T03:26:13.3706210Z SYM 02018f7e    698 draw_punch
+2026-12-06T03:26:13.3706429Z SYM 02019238     10 smp_slots
+2026-12-06T03:26:13.3706649Z SYM 02019242     38 smp_missing
+2026-12-06T03:26:13.3706871Z SYM 02019268    240 smp_columns
+2026-12-06T03:26:13.3707089Z SYM 02019358     92 fm_expf
+2026-12-06T03:26:13.3707303Z SYM 020193b4    256 pic_vco_y
+2026-12-06T03:26:13.3707521Z SYM 020194b4    418 pic_vco
+2026-12-06T03:26:13.3707732Z SYM 02019656   4048 draw_engine
+2026-12-06T03:26:13.3707957Z SYM 0201a626     56 fm_rsqrtf
+2026-12-06T03:26:13.3708170Z SYM 0201a65e     38 ease_exp
+2026-12-06T03:26:13.3708381Z SYM 0201a684    120 filt_db
+2026-12-06T03:26:13.3708587Z SYM 0201a6fc     78 filt_y
+2026-12-06T03:26:13.3708797Z SYM 0201a74a     32 lev_now
+2026-12-06T03:26:13.3709010Z SYM 0201a76a     74 mix_y
+2026-12-06T03:26:13.3709217Z SYM 0201a7b4    294 weave_row
+2026-12-06T03:26:13.3709434Z SYM 0201a8da     34 glfo_route
+2026-12-06T03:26:13.3709686Z SYM 0201a8fc     98 bt_audio_text
+2026-12-06T03:26:13.3709913Z SYM 0201a95e     76 setup_row
+2026-12-06T03:26:13.3710143Z SYM 0201a9aa     14 plat_cpu_peak_pct
+2026-12-06T03:26:13.3710394Z SYM 0201a9b8  27320 draw_page
+2026-12-06T03:26:13.3710611Z SYM 02021470    210 track_crumb
+2026-12-06T03:26:13.3710827Z SYM 02021542    798 page_tag
+2026-12-06T03:26:13.3711039Z SYM 02021860    350 enc_line
+2026-12-06T03:26:13.3711253Z SYM 020219be   1148 page_footer
+2026-12-06T03:26:13.3711797Z SYM 02021e3a    122 kc_job
+2026-12-06T03:26:13.3712017Z SYM 02021eb4     70 col_mix
+2026-12-06T03:26:13.3712226Z SYM 02021efa    160 ctl_len
+2026-12-06T03:26:13.3712436Z SYM 02021f9a    792 bot_part
+2026-12-06T03:26:13.3712652Z SYM 020222b2     98 bot_split
+2026-12-06T03:26:13.3712875Z SYM 02022314     28 loom_lights
+2026-12-06T03:26:13.3713096Z SYM 02022330    102 lsmk_rgb
+2026-12-06T03:26:13.3713315Z SYM 02022396     30 sp_knob_sig
+2026-12-06T03:26:13.3713532Z SYM 020223b4     34 sp_list
+2026-12-06T03:26:13.3713745Z SYM 020223d6     56 sp_row_sig
+2026-12-06T03:26:13.3713966Z SYM 0202240e     62 sp_note_sig
+2026-12-06T03:26:13.3714185Z SYM 0202244c    118 sp_page_sig
+2026-12-06T03:26:13.3714407Z SYM 020224c2     44 sp_trk_sig
+2026-12-06T03:26:13.3714622Z SYM 020224ee    138 sp_snap
+2026-12-06T03:26:13.3714834Z SYM 02022578     82 sp_end
+2026-12-06T03:26:13.3715042Z SYM 020225ca    384 sp_parts
+2026-12-06T03:26:13.3715263Z SYM 0202274a    320 sp_knob
+2026-12-06T03:26:13.3715479Z SYM 0202288a     42 sp_int
+2026-12-06T03:26:13.3715694Z SYM 020228b4    224 sp_row
+2026-12-06T03:26:13.3715905Z SYM 02022994   1136 sp_front
+2026-12-06T03:26:13.3716130Z SYM 02022e04    150 sp_knobs_changed
+2026-12-06T03:26:13.3716377Z SYM 02022e9a  10206 ui_frame
+2026-12-06T03:26:13.3716600Z SYM 02025678     18 ui_input_only
+2026-12-06T03:26:13.3716832Z SYM 0202568a     48 fm1_p33_read
+2026-12-06T03:26:13.3717062Z SYM 020256ba     14 fm1_vdc14
+2026-12-06T03:26:13.3717280Z SYM 020256c8     14 fm1_sysvdd
+2026-12-06T03:26:13.3717509Z SYM 020256d6     24 smp_reg_off
+2026-12-06T03:26:13.3717733Z SYM 020256ee     18 smp_reg_size
+2026-12-06T03:26:13.3717955Z SYM 02025700    226 app_init
+2026-12-06T03:26:13.3718169Z SYM 020257e2     10 res_samples
+2026-12-06T03:26:13.3718387Z SYM 020257ec     72 app_render
+2026-12-06T03:26:13.3718605Z SYM 02025834     14 app_panic
+2026-12-06T03:26:13.3718822Z SYM 02025842      4 app_ui_init
+2026-12-06T03:26:13.3719043Z SYM 02025846    134 app_frame
+2026-12-06T03:26:13.3719403Z SYM 020258cc      4 app_input_only
+2026-12-06T03:26:13.3719643Z SYM 020258d0      4 app_say
+2026-12-06T03:26:13.3719852Z SYM 020258d4     30 rp_byte
+2026-12-06T03:26:13.3720065Z SYM 020258f2     22 rp_num
+2026-12-06T03:26:13.3720273Z SYM 02025908     34 rp_text
+2026-12-06T03:26:13.3720478Z SYM 0202592a     46 sb_flash
+2026-12-06T03:26:13.3720691Z SYM 02025958     18 smp_reg_v
+2026-12-06T03:26:13.3721022Z SYM 0202596a     50 smp_reg_of
+2026-12-06T03:26:13.3721240Z SYM 0202599c     26 sb_erase
+2026-12-06T03:26:13.3721643Z SYM 020259b6     20 rp_arg
+2026-12-06T03:26:13.3721858Z SYM 020259ca     94 rp_unpack
+2026-12-06T03:26:13.3722077Z SYM 02025a28     24 sb_rd32
+2026-12-06T03:26:13.3722288Z SYM 02025a40   1888 app_sysex
+2026-12-06T03:26:13.3722506Z SYM 020261a0      8 app_splash
+2026-12-06T03:26:13.3722745Z SYM 020261a8     16 app_backup_playing
+2026-12-06T03:26:13.3723010Z SYM 020261b8     54 app_backup_restored
+2026-12-06T03:26:13.3723269Z SYM 020261ee    154 uac_render_start
+2026-12-06T03:26:13.3723516Z SYM 02026288     24 uac_in16
+2026-12-06T03:26:13.3723729Z SYM 020262a0    114 uac_tap
+2026-12-06T03:26:13.3723943Z SYM 02026312    290 fm1_alnk0_irq
+2026-12-06T03:26:13.3724174Z SYM 02026434     58 smk_curve
+2026-12-06T03:26:13.3724390Z SYM 0202646e     70 smk__padq
+2026-12-06T03:26:13.3724615Z SYM 020264b4    228 smk__pad
+2026-12-06T03:26:13.3724839Z SYM 02026598    140 smk__key_event
+2026-12-06T03:26:13.3725082Z SYM 02026624     80 sie_wr
+2026-12-06T03:26:13.3725296Z SYM 02026674     86 sie_rd
+2026-12-06T03:26:13.3725508Z SYM 020266ca    406 uac_service
+2026-12-06T03:26:13.3725733Z SYM 02026860     44 uac_stream
+2026-12-06T03:26:13.3725956Z SYM 0202688c     24 uac_rate_set
+2026-12-06T03:26:13.3726180Z SYM 020268a4    144 e0_chunk
+2026-12-06T03:26:13.3726395Z SYM 02026934     62 usb_str_desc
+2026-12-06T03:26:13.3726615Z SYM 02026972     62 e0_send
+2026-12-06T03:26:13.3726829Z SYM 020269b0     44 uac_ep4_reset
+2026-12-06T03:26:13.3727058Z SYM 020269dc     64 midi_enqueue
+2026-12-06T03:26:13.3727292Z SYM 02026a1c   3904 fm1_timer5_irq
+2026-12-06T03:26:13.3727528Z SYM 0202795c     10 fm1_p33_write
+2026-12-06T03:26:13.3727761Z SYM 02027966    144 fm1_enter_uboot
+2026-12-06T03:26:13.3727999Z SYM 020279f6     40 boot_rc_norm
+2026-12-06T03:26:13.3728223Z SYM 02027a1e     54 boot_rc_bit
+2026-12-06T03:26:13.3728443Z SYM 02027a54     40 boot_rc_tree
+2026-12-06T03:26:13.3728666Z SYM 02027a7c     74 boot_rc_len
+2026-12-06T03:26:13.3728892Z SYM 02027ac6     44 boot_rc_rtree
+2026-12-06T03:26:13.3729119Z SYM 02027af2    862 boot_lzma
+2026-12-06T03:26:13.3729339Z SYM 02027e50     74 boot_image
+2026-12-06T03:26:13.3729556Z SYM 02027e9a     22 fm1_delay_us
+2026-12-06T03:26:13.3729790Z SYM 02027eb0      4 ota_fread
+2026-12-06T03:26:13.3730007Z SYM 02027eb4     16 rs_rec_read
+2026-12-06T03:26:13.3730224Z SYM 02027ec4     48 bu_crc
+2026-12-06T03:26:13.3730440Z SYM 02027ef4     58 rs_rec_valid
+2026-12-06T03:26:13.3730662Z SYM 02027f2e     10 bu_rd16
+2026-12-06T03:26:13.3730874Z SYM 02027f38     22 bu_rd32
+2026-12-06T03:26:13.3731088Z SYM 02027f4e     32 ota_in_area
+2026-12-06T03:26:13.3731454Z SYM 02027f6e     44 ota_erase
+2026-12-06T03:26:13.3731727Z SYM 02027f9a      8 rs_rec_erase
+2026-12-06T03:26:13.3731950Z SYM 02027fa2     12 bu_obj
+2026-12-06T03:26:13.3732167Z SYM 02027fae    208 rs_heads
+2026-12-06T03:26:13.3732384Z SYM 0202807e     24 ota_unstage
+2026-12-06T03:26:13.3732603Z SYM 02028096     24 lcd_spin
+2026-12-06T03:26:13.3732822Z SYM 020280ae     26 smk__pin_out
+2026-12-06T03:26:13.3733052Z SYM 020280c8     28 smk__pin_in_pu
+2026-12-06T03:26:13.3733291Z SYM 020280e4     28 smk__pin_analog
+2026-12-06T03:26:13.3733529Z SYM 02028100    296 fm1_input_init
+2026-12-06T03:26:13.3733766Z SYM 02028228     92 panel_valid
+2026-12-06T03:26:13.3733998Z SYM 02028284     68 panel_init
+2026-12-06T03:26:13.3734223Z SYM 020282c8     20 fm1_delay_ms
+2026-12-06T03:26:13.3734452Z SYM 020282dc    178 usb_start
+2026-12-06T03:26:13.3734683Z SYM 0202838e     60 fm1_irq_attach
+2026-12-06T03:26:13.3734927Z SYM 020283ca     48 fm1_guard_lock_top
+2026-12-06T03:26:13.3735337Z SYM 020283fa     16 fm1_irq_enable_all
+2026-12-06T03:26:13.3735601Z SYM 0202840a     54 usb_retry
+2026-12-06T03:26:13.3735829Z SYM 02028440     34 usb_detach
+2026-12-06T03:26:13.3736054Z SYM 02028462     68 log_line_send
+2026-12-06T03:26:13.3736286Z SYM 020284a6   1654 log_frame
+2026-12-06T03:26:13.3736498Z SYM 02028b1c     32 ota_service
+2026-12-06T03:26:13.3736714Z SYM 02028b3c    144 ota_show
+2026-12-06T03:26:13.3737045Z SYM 02028bcc     34 ota_jl_enc_k
+2026-12-06T03:26:13.3737277Z SYM 02028bee     10 ota_jl_enc
+2026-12-06T03:26:13.3737492Z SYM 02028bf8     46 ota_crc16
+2026-12-06T03:26:13.3737705Z SYM 02028c26     22 ota_memeq
+2026-12-06T03:26:13.3737918Z SYM 02028c3c     32 ota_prog
+2026-12-06T03:26:13.3738132Z SYM 02028c5c   1684 ota_session
+2026-12-06T03:26:13.3738352Z SYM 020292f0     80 enter_uboot
+2026-12-06T03:26:13.3738568Z SYM 02029340     38 fm1__pc_out
+2026-12-06T03:26:13.3738792Z SYM 02029366     22 fm1_input_edges
+2026-12-06T03:26:13.3739028Z SYM 0202937c     24 bu_stop
+2026-12-06T03:26:13.3739246Z SYM 02029394     16 rs_playing
+2026-12-06T03:26:13.3739504Z SYM 020293a4      4 rs_fetch
+2026-12-06T03:26:13.3739720Z SYM 020293a8    156 rs_show
+2026-12-06T03:26:13.3739926Z SYM 02029444     26 rs_note
+2026-12-06T03:26:13.3740135Z SYM 0202945e     12 rs_reload
+2026-12-06T03:26:13.3740347Z SYM 0202946a      8 bu_wr16
+2026-12-06T03:26:13.3740550Z SYM 02029472     18 bu_wr32
+2026-12-06T03:26:13.3740760Z SYM 02029484    100 bu_frame
+2026-12-06T03:26:13.3740971Z SYM 020294e8   6596 fm1_cstart
+2026-12-06T03:26:13.3741185Z SYM 0202aeac     32 s_punch
+2026-12-06T03:26:13.3741608Z SYM 0202aecc     10 s_scene
+2026-12-06T03:26:13.3741828Z SYM 0202aed6     56 r_note_on
+2026-12-06T03:26:13.3742052Z SYM 0202af0e     32 r_note_off
+2026-12-06T03:26:13.3742268Z SYM 0202af2e     66 r_drum
+2026-12-06T03:26:13.3742473Z SYM 0202af70     38 r_lock
+2026-12-06T03:26:13.3742683Z SYM 0202af96     32 r_bend
+2026-12-06T03:26:13.3742888Z SYM 0202afb6     58 r_punch
+2026-12-06T03:26:13.3743099Z SYM 0202aff0     44 r_midi
+2026-12-06T03:26:13.3743307Z SYM 0202b01c     32 r_step
+2026-12-06T03:26:13.3743514Z SYM 0202b03c     28 r_scene
+2026-12-06T03:26:13.3743721Z SYM 0202b058     30 r_metro
+2026-12-06T03:26:13.3743934Z SYM 0202b076     32 r_pan
+2026-12-06T03:26:13.3744150Z SYM 0202b096     32 r_drum_off
+2026-12-06T03:26:13.3744376Z SYM 0202b0b6     40 r_ghost
+2026-12-06T03:26:13.3744589Z SYM 0202b0de     22 set_get
+2026-12-06T03:26:13.3744805Z SYM 0202b0f4     88 st_put
+2026-12-06T03:26:13.3745013Z SYM 0202b14c     44 set_put
+2026-12-06T03:26:13.3745231Z SYM 0202b178    294 act_clear_scene
+2026-12-06T03:26:13.3745472Z SYM 0202b29e     66 do_clear_song
+2026-12-06T03:26:13.3745705Z SYM 0202b2e0    118 do_new_proj
+2026-12-06T03:26:13.3745932Z SYM 0202b356     82 do_random_sounds
+2026-12-06T03:26:13.3746169Z SYM 0202b3a8    154 do_bt_forget
+2026-12-06T03:26:13.3746402Z SYM 0202b466    158 synth_fm_shape
+2026-12-06T03:26:13.3746639Z SYM 0202b504      8 synth_load_hint
+2026-12-06T03:26:13.3746882Z SYM 0202b50c     34 key_release
+2026-12-06T03:26:13.3747108Z SYM 0202b52e    388 synth_note_off
+2026-12-06T03:26:13.3747347Z SYM 0202b6b2     22 voice_release
+2026-12-06T03:26:13.3747586Z SYM 0202b6c8    100 synth_all_off
+2026-12-06T03:26:13.3747820Z SYM 0202b72c    328 synth_cut
+2026-12-06T03:26:13.3748048Z SYM 0202b874     26 synth_perf
+2026-12-06T03:26:13.3748274Z SYM 0202b88e     36 synth_lock
+2026-12-06T03:26:13.3748506Z SYM 0202b8b2     34 synth_lock_value
+2026-12-06T03:26:13.3748754Z SYM 0202b8d4     28 synth_tempo
+2026-12-06T03:26:13.3748989Z SYM 0202b8f0     16 synth_acid_lite
+2026-12-06T03:26:13.3749256Z SYM 0202b900     20 synth_limit
+2026-12-06T03:26:13.3749481Z SYM 0202b914    196 env_seconds
+2026-12-06T03:26:13.3749712Z SYM 0202b9d8    108 synth_duck_trigger
+2026-12-06T03:26:13.3749964Z SYM 0202ba44    468 synth_init
+2026-12-06T03:26:13.3750196Z SYM 0202bc18     12 synth_glfo_restart
+2026-12-06T03:26:13.3750449Z SYM 0202bc24     10 synth_glfo_now
+2026-12-06T03:26:13.3750688Z SYM 0202bc2e    220 lfo_hz
+2026-12-06T03:26:13.3751102Z SYM 0202bd0a     10 smp_slots
+2026-12-06T03:26:13.3751552Z SYM 0202bd14    346 eknob_init
+2026-12-06T03:26:13.3751822Z SYM 0202be6e    440 tp_info
+2026-12-06T03:26:13.3752053Z SYM 0202c026     66 fade_secs
+2026-12-06T03:26:13.3752282Z SYM 0202c068   2942 synth_prepare
+2026-12-06T03:26:13.3752520Z SYM 0202cbe6   4420 char_coefs
+2026-12-06T03:26:13.3752742Z SYM 0202dd2a     42 sat_c
+2026-12-06T03:26:13.3753089Z SYM 0202dd54     94 sin_q
+2026-12-06T03:26:13.3753306Z SYM 0202ddb2    144 fm_sin_turns
+2026-12-06T03:26:13.3753537Z SYM 0202de42    166 fm_exp2f
+2026-12-06T03:26:13.3753762Z SYM 0202dee8    184 ch_pivot_hz
+2026-12-06T03:26:13.3753987Z SYM 0202dfa0    154 fm_log2f
+2026-12-06T03:26:13.3754212Z SYM 0202e03a    454 char_picture
+2026-12-06T03:26:13.3754444Z SYM 0202e200   3742 char_stage
+2026-12-06T03:26:13.3754672Z SYM 0202f09e    286 char_bus
+2026-12-06T03:26:13.3754895Z SYM 0202f1bc     66 pf
+2026-12-06T03:26:13.3755108Z SYM 0202f1fe     44 glide_to
+2026-12-06T03:26:13.3755326Z SYM 0202f22a     30 wrap1
+2026-12-06T03:26:13.3755546Z SYM 0202f248   7064 voice_chunk
+2026-12-06T03:26:13.3755767Z SYM 02030de0    120 env_step
+2026-12-06T03:26:13.3755988Z SYM 02030e58   2116 voice_subblock
+2026-12-06T03:26:13.3756228Z SYM 0203169c    170 fm6_env_advance
+2026-12-06T03:26:13.3756465Z SYM 02031746    140 fm6_op_fb
+2026-12-06T03:26:13.3756681Z SYM 020317d2    318 fm6_op_run
+2026-12-06T03:26:13.3756899Z SYM 02031910  13980 eng_run
+2026-12-06T03:26:13.3757121Z SYM 02034fac    854 flt_channel
+2026-12-06T03:26:13.3757338Z SYM 02035302    336 out_stereo
+2026-12-06T03:26:13.3757559Z SYM 02035452   6756 synth_render_on
+2026-12-06T03:26:13.3757794Z SYM 02036eb6    262 synth_order
+2026-12-06T03:26:13.3758015Z SYM 02036fbc    106 synth_idle
+2026-12-06T03:26:13.3758234Z SYM 02037026    170 synth_slice_now
+2026-12-06T03:26:13.3758473Z SYM 020370d0     48 synth_voices_used
+2026-12-06T03:26:13.3758712Z SYM 02037100    440 dknob_of
+2026-12-06T03:26:13.3758926Z SYM 020372b8     24 midi_knob
+2026-12-06T03:26:13.3759145Z SYM 020372d0    580 tp_info_par
+2026-12-06T03:26:13.3759374Z SYM 02037514     14 put_s
+2026-12-06T03:26:13.3759581Z SYM 02037522    186 put_f1
+2026-12-06T03:26:13.3759795Z SYM 020375dc    156 hz_text
+2026-12-06T03:26:13.3760003Z SYM 02037678     80 put_i
+2026-12-06T03:26:13.3760210Z SYM 020376c8    146 ms_text
+2026-12-06T03:26:13.3760421Z SYM 0203775a   1032 tp_text_i
+2026-12-06T03:26:13.3760641Z SYM 02037b62    924 tp_text_par
+2026-12-06T03:26:13.3760873Z SYM 02037efe    164 sound_default
+2026-12-06T03:26:13.3761113Z SYM 02037fa2     28 preset_first
+2026-12-06T03:26:13.3761550Z SYM 02037fbe    132 drumline_init
+2026-12-06T03:26:13.3761810Z SYM 02038042     70 drumline_choke
+2026-12-06T03:26:13.3762054Z SYM 02038088     84 drumline_release
+2026-12-06T03:26:13.3762292Z SYM 020380dc    166 fm_exp2f
+2026-12-06T03:26:13.3762511Z SYM 02038182     74 slot_leave
+2026-12-06T03:26:13.3762728Z SYM 020381cc     26 holds
+2026-12-06T03:26:13.3762943Z SYM 020381e6    192 slot_claim
+2026-12-06T03:26:13.3763163Z SYM 020382a6     36 noise
+2026-12-06T03:26:13.3763376Z SYM 020382ca     74 knob
+2026-12-06T03:26:13.3763587Z SYM 02038314    232 dec_k
+2026-12-06T03:26:13.3763795Z SYM 020383fc    194 key_secs
+2026-12-06T03:26:13.3764012Z SYM 020384be    240 lp_c
+2026-12-06T03:26:13.3764239Z SYM 020385ae    204 fm_expf
+2026-12-06T03:26:13.3764460Z SYM 0203867a    294 reso_set
+2026-12-06T03:26:13.3764676Z SYM 020387a0     86 fm_sqrtf
+2026-12-06T03:26:13.3764898Z SYM 020387f6     10 smp_slots
+2026-12-06T03:26:13.3765117Z SYM 02038800     28 fm_floorf
+2026-12-06T03:26:13.3765331Z SYM 0203881c  17632 start
+2026-12-06T03:26:13.3765542Z SYM 0203ccfc    586 drumline_hit
+2026-12-06T03:26:13.3765772Z SYM 0203cf46    174 fm_db2lin
+2026-12-06T03:26:13.3765995Z SYM 0203cff4    338 drumline_filter
+2026-12-06T03:26:13.3766236Z SYM 0203d146  20888 drumline_render
+2026-12-06T03:26:13.3766482Z SYM 020422de     84 drumline_sounding
+2026-12-06T03:26:13.3766732Z SYM 02042332     68 ds_voice_init
+2026-12-06T03:26:13.3766969Z SYM 02042376   1586 ds_voice_render
+2026-12-06T03:26:13.3767339Z SYM 020429a8    102 ds_fold_block
+2026-12-06T03:26:13.3767583Z SYM 02042a0e      4 smp_factory
+2026-12-06T03:26:13.3767824Z SYM 02042a12     10 smp_user_count
+2026-12-06T03:26:13.3768063Z SYM 02042a1c     38 smp_entry
+2026-12-06T03:26:13.3768294Z SYM 02042a42     14 smp_user_bytes
+2026-12-06T03:26:13.3768525Z SYM 02042a50    384 fact_init
+2026-12-06T03:26:13.3768744Z SYM 02042bd0    122 smp_get
+2026-12-06T03:26:13.3769082Z SYM 02042c4a    156 smp_name
+2026-12-06T03:26:13.3769306Z SYM 02042ce6    188 ima_run
+2026-12-06T03:26:13.3769521Z SYM 02042da2     94 ima_span
+2026-12-06T03:26:13.3769737Z SYM 02042e00    244 smp_fill
+2026-12-06T03:26:13.3769959Z SYM 02042ef4    352 smp_play
+2026-12-06T03:26:13.3770184Z SYM 02043054     36 smp_user_attach
+2026-12-06T03:26:13.3770430Z SYM 02043078     14 smp_user_drop
+2026-12-06T03:26:13.3770666Z SYM 02043086    230 smp_bank_crc
+2026-12-06T03:26:13.3770894Z SYM 0204316c    116 vptr
+2026-12-06T03:26:13.3771105Z SYM 020431e0     24 rd32
+2026-12-06T03:26:13.3771484Z SYM 020431f8    882 smp_user_scan
+2026-12-06T03:26:13.3771735Z SYM 0204356a     62 fx_pick_name
+2026-12-06T03:26:13.3771972Z SYM 020435a8     62 fx_knob_name
+2026-12-06T03:26:13.3772197Z SYM 020435e6    204 fm_expf
+2026-12-06T03:26:13.3772416Z SYM 020436b2     52 onepole_k
+2026-12-06T03:26:13.3772635Z SYM 020436e6     30 k127
+2026-12-06T03:26:13.3772847Z SYM 02043704    126 delay_time
+2026-12-06T03:26:13.3773078Z SYM 02043782   3164 fx_derive
+2026-12-06T03:26:13.3773297Z SYM 020443de    630 fx_init
+2026-12-06T03:26:13.3773511Z SYM 02044654    442 fx_clear
+2026-12-06T03:26:13.3773742Z SYM 0204480e     46 fx_has
+2026-12-06T03:26:13.3773965Z SYM 0204483c    166 fx_set
+2026-12-06T03:26:13.3774188Z SYM 020448e2    132 fx_tempo
+2026-12-06T03:26:13.3774423Z SYM 02044966    178 fx_width
+2026-12-06T03:26:13.3774646Z SYM 02044a18    442 fx_filter
+2026-12-06T03:26:13.3774873Z SYM 02044bd2     30 fx_lags
+2026-12-06T03:26:13.3775102Z SYM 02044bf0  14720 fx_process_lag
+2026-12-06T03:26:13.3775348Z SYM 02048570     20 fx_process
+2026-12-06T03:26:13.3775583Z SYM 02048584    186 master_pump_ms
+2026-12-06T03:26:13.3775817Z SYM 0204863e     30 master_max
+2026-12-06T03:26:13.3776039Z SYM 0204865c    700 biq_shelf
+2026-12-06T03:26:13.3776259Z SYM 02048918    438 eq_coefs
+2026-12-06T03:26:13.3776480Z SYM 02048ace    222 coef_ms
+2026-12-06T03:26:13.3776704Z SYM 02048bac    508 comp_coefs
+2026-12-06T03:26:13.3776937Z SYM 02048da8   1800 color_coefs
+2026-12-06T03:26:13.3777167Z SYM 020494b0     92 master_init
+2026-12-06T03:26:13.3777393Z SYM 0204950c     66 level_lin
+2026-12-06T03:26:13.3777616Z SYM 0204954e    130 master_set
+2026-12-06T03:26:13.3777847Z SYM 020495d0    234 master_clear
+2026-12-06T03:26:13.3778089Z SYM 020496ba      6 master_pump_db
+2026-12-06T03:26:13.3778331Z SYM 020496c0     92 master_key
+2026-12-06T03:26:13.3778554Z SYM 0204971c     14 bass303_get
+2026-12-06T03:26:13.3778777Z SYM 0204972a    166 c_exp2f
+2026-12-06T03:26:13.3779007Z SYM 020497d0     48 bass303_cutoff_hz
+2026-12-06T03:26:13.3779263Z SYM 02049800    154 c_log2f
+2026-12-06T03:26:13.3779480Z SYM 0204989a    204 c_expf
+2026-12-06T03:26:13.3779695Z SYM 02049966    378 rat_coeffs
+2026-12-06T03:26:13.3779924Z SYM 02049ae0   1460 square_set
+2026-12-06T03:26:13.3780153Z SYM 0204a094   1974 bass303_set
+2026-12-06T03:26:13.3780378Z SYM 0204a84a    182 c_sinf
+2026-12-06T03:26:13.3780592Z SYM 0204a900    212 c_cosf
+2026-12-06T03:26:13.3780817Z SYM 0204a9d4    266 bq_low_shelf
+2026-12-06T03:26:13.3781053Z SYM 0204aade     94 bq_lowpass
+2026-12-06T03:26:13.3781282Z SYM 0204ab3c     38 rc_coeff
+2026-12-06T03:26:13.3781814Z SYM 0204ab62     26 powers
+2026-12-06T03:26:13.3782043Z SYM 0204ab7c    184 env_tables
+2026-12-06T03:26:13.3782276Z SYM 0204ac34    672 bass303_init
+2026-12-06T03:26:13.3782520Z SYM 0204aed4    352 bass303_note_on
+2026-12-06T03:26:13.3782774Z SYM 0204b034      6 bass303_note_off
+2026-12-06T03:26:13.3783027Z SYM 0204b03a     12 bass303_set_lite
+2026-12-06T03:26:13.3783270Z SYM 0204b046      4 bass303_pitch
+2026-12-06T03:26:13.3783507Z SYM 0204b04a    324 c_powf
+2026-12-06T03:26:13.3783867Z SYM 0204b18e   1130 run_control
+2026-12-06T03:26:13.3784107Z SYM 0204b5f8   1072 run_osc_sqr
+2026-12-06T03:26:13.3784336Z SYM 0204ba28    352 run_osc_saw
+2026-12-06T03:26:13.3784570Z SYM 0204bb88    348 run_ladder
+2026-12-06T03:26:13.3784799Z SYM 0204bce4    610 run_decim
+2026-12-06T03:26:13.3785021Z SYM 0204bf46    238 run_amp
+2026-12-06T03:26:13.3785355Z SYM 0204c034    452 run_post
+2026-12-06T03:26:13.3785576Z SYM 0204c1f8    986 drive_soft
+2026-12-06T03:26:13.3785796Z SYM 0204c5d2    808 drive_rat
+2026-12-06T03:26:13.3786025Z SYM 0204c8fa   2428 bass303_render
+2026-12-06T03:26:13.3786266Z SYM 0204d276    182 d9s_find
+2026-12-06T03:26:13.3786483Z SYM 0204d32c     48 d909_res_ok
+2026-12-06T03:26:13.3786704Z SYM 0204d35c    166 fm_exp2f
+2026-12-06T03:26:13.3786927Z SYM 0204d402    330 pot_exp
+2026-12-06T03:26:13.3787141Z SYM 0204d54c     40 d9_len
+2026-12-06T03:26:13.3787352Z SYM 0204d574    184 drive_of
+2026-12-06T03:26:13.3787570Z SYM 0204d62c     42 pot_list
+2026-12-06T03:26:13.3787792Z SYM 0204d656     78 d9_tanh
+2026-12-06T03:26:13.3788015Z SYM 0204d6a4    212 d9_shape_prep
+2026-12-06T03:26:13.3788247Z SYM 0204d778    182 fm_sinf
+2026-12-06T03:26:13.3788464Z SYM 0204d82e    204 d9_biquad_set
+2026-12-06T03:26:13.3788704Z SYM 0204d8fa    356 d9_exp_small
+2026-12-06T03:26:13.3788937Z SYM 0204da5e     12 d9_env_set
+2026-12-06T03:26:13.3789158Z SYM 0204da6a     20 d9_ceil
+2026-12-06T03:26:13.3789384Z SYM 0204da7e    250 d9_env_exp
+2026-12-06T03:26:13.3789606Z SYM 0204db78   1800 d909_start
+2026-12-06T03:26:13.3789824Z SYM 0204e280    662 d9_shape
+2026-12-06T03:26:13.3790041Z SYM 0204e516   7930 d909_render
+2026-12-06T03:26:13.3790273Z SYM 02050410    236 patterns_init
+2026-12-06T03:26:13.3790509Z SYM 020504fc     40 lane_find
+2026-12-06T03:26:13.3790730Z SYM 02050524    120 lane_alloc
+2026-12-06T03:26:13.3791027Z SYM 0205059c     28 lane_clear
+2026-12-06T03:26:13.3791250Z SYM 020505b8     30 lane_count
+2026-12-06T03:26:13.3791770Z SYM 020505d6     76 step_has_lock
+2026-12-06T03:26:13.3792020Z SYM 02050622     66 step_tune
+2026-12-06T03:26:13.3792240Z SYM 02050664     64 step_vel
+2026-12-06T03:26:13.3792455Z SYM 020506a4    118 step_hit
+2026-12-06T03:26:13.3792679Z SYM 0205071a     66 lane_pool_get
+2026-12-06T03:26:13.3792920Z SYM 0205075c    130 lane_pool_set
+2026-12-06T03:26:13.3793161Z SYM 020507de     58 lane_pool_free
+2026-12-06T03:26:13.3793407Z SYM 02050818     72 step_clear_locks
+2026-12-06T03:26:13.3793671Z SYM 02050860     62 pattern_clear_locks
+2026-12-06T03:26:13.3793926Z SYM 0205089e     40 cond_ab
+2026-12-06T03:26:13.3794152Z SYM 020508c6     70 step_set_notes
+2026-12-06T03:26:13.3794401Z SYM 0205090c     96 step_toggle_note
+2026-12-06T03:26:13.3794657Z SYM 0205096c     26 step_empty
+2026-12-06T03:26:13.3794882Z SYM 02050986     16 kit_set
+2026-12-06T03:26:13.3795095Z SYM 02050996     50 kit_toggle
+2026-12-06T03:26:13.3795314Z SYM 020509c8     60 kit_add
+2026-12-06T03:26:13.3795530Z SYM 02050a04     36 kit_first
+2026-12-06T03:26:13.3795753Z SYM 02050a28    226 notes_cross
+2026-12-06T03:26:13.3795987Z SYM 02050b0a    834 weave_step
+2026-12-06T03:26:13.3796215Z SYM 02050e4c    170 pattern_woven
+2026-12-06T03:26:13.3796456Z SYM 02050ef6     44 punch_of_key
+2026-12-06T03:26:13.3796689Z SYM 02050f22    202 note_to_deg
+2026-12-06T03:26:13.3796924Z SYM 02050fec     36 mask_len
+2026-12-06T03:26:13.3797145Z SYM 02051010     22 floor_div
+2026-12-06T03:26:13.3797368Z SYM 02051026     56 deg_to_note
+2026-12-06T03:26:13.3797595Z SYM 0205105e    136 brain_shift
+2026-12-06T03:26:13.3797816Z SYM 020510e6     18 seq_tempo
+2026-12-06T03:26:13.3798039Z SYM 020510f8    138 seq_step_q8
+2026-12-06T03:26:13.3798265Z SYM 02051182     34 seq_six_to_bar
+2026-12-06T03:26:13.3798507Z SYM 020511a4     32 punch_group_of
+2026-12-06T03:26:13.3798744Z SYM 020511c4    120 seq_punch_mask
+2026-12-06T03:26:13.3798979Z SYM 0205123c    108 bar_len_update
+2026-12-06T03:26:13.3799217Z SYM 020512a8    352 seq_init
+2026-12-06T03:26:13.3799447Z SYM 02051408    558 seq_until_event
+2026-12-06T03:26:13.3799830Z SYM 02051636    148 chord_word
+2026-12-06T03:26:13.3800070Z SYM 020516ca    198 brain_chord_of_root
+2026-12-06T03:26:13.3800323Z SYM 02051790     66 midi_off
+2026-12-06T03:26:13.3800550Z SYM 020517d2     86 player_note_off
+2026-12-06T03:26:13.3800795Z SYM 02051828    158 sounding_off
+2026-12-06T03:26:13.3801031Z SYM 020518c6    116 arp_off
+2026-12-06T03:26:13.3801245Z SYM 0205193a     32 arp_pan
+2026-12-06T03:26:13.3801858Z SYM 0205195a     70 arp_stop
+2026-12-06T03:26:13.3802100Z SYM 020519a0    212 keys_all_off
+2026-12-06T03:26:13.3802349Z SYM 02051a74    192 fire_off
+2026-12-06T03:26:13.3802578Z SYM 02051b34    124 kit_rt_clear
+2026-12-06T03:26:13.3802814Z SYM 02051bb0    284 grid_index
+2026-12-06T03:26:13.3803047Z SYM 02051ccc    242 loop_release
+2026-12-06T03:26:13.3803280Z SYM 02051dbe    204 fill_collect
+2026-12-06T03:26:13.3803513Z SYM 02051e8a   1534 punch_update
+2026-12-06T03:26:13.3803751Z SYM 02052488     28 song_plays
+2026-12-06T03:26:13.3803982Z SYM 020524a4    264 scene_read
+2026-12-06T03:26:13.3804209Z SYM 020525ac    282 bar_end
+2026-12-06T03:26:13.3804431Z SYM 020526c6    118 now_h8
+2026-12-06T03:26:13.3804654Z SYM 0205273c     30 st_hash
+2026-12-06T03:26:13.3804866Z SYM 0205275a     22 skip_clear
+2026-12-06T03:26:13.3805082Z SYM 02052770     76 ext_arm
+2026-12-06T03:26:13.3805295Z SYM 020527bc    184 track_reset
+2026-12-06T03:26:13.3805519Z SYM 02052874     32 tpat
+2026-12-06T03:26:13.3805742Z SYM 02052894     26 ts_halves
+2026-12-06T03:26:13.3805968Z SYM 020528ae     22 pat_len
+2026-12-06T03:26:13.3806187Z SYM 020528c4     56 pat_loop
+2026-12-06T03:26:13.3806410Z SYM 020528fc     48 origins_zero
+2026-12-06T03:26:13.3806630Z SYM 0205292c    122 tracks_go
+2026-12-06T03:26:13.3806749Z SYM 020529a6     12 midi
+2026-12-06T03:26:13.3806907Z SYM 020529b2    424 do_start
+2026-12-06T03:26:13.3807062Z SYM 02052b5a     78 restart
+2026-12-06T03:26:13.3807182Z SYM 02052ba8    524 rec_step1
+2026-12-06T03:26:13.3807550Z SYM 02052db4     62 loop_before
+2026-12-06T03:26:13.3807746Z SYM 02052df2     70 loop_after
+2026-12-06T03:26:13.3807910Z SYM 02052e38     28 is_drum
+2026-12-06T03:26:13.3808039Z SYM 02052e54    108 kit_rec_fresh
+2026-12-06T03:26:13.3808181Z SYM 02052ec0    536 rec_key_on
+2026-12-06T03:26:13.3808354Z SYM 020530d8     36 kit_has
+2026-12-06T03:26:13.3808529Z SYM 020530fc    220 rec_key_off
+2026-12-06T03:26:13.3808648Z SYM 020531d8     90 fx_on
+2026-12-06T03:26:13.3808805Z SYM 02053232    208 midi_on
+2026-12-06T03:26:13.3808947Z SYM 02053302    192 add_off
+2026-12-06T03:26:13.3809144Z SYM 020533c2    264 emit_drum
+2026-12-06T03:26:13.3809319Z SYM 020534ca     60 phys_set
+2026-12-06T03:26:13.3809437Z SYM 02053506    668 brain_note
+2026-12-06T03:26:13.3824456Z SYM 020537a2     20 clamp_note
+2026-12-06T03:26:13.3824611Z SYM 020537b6    284 chord_at
+2026-12-06T03:26:13.3824726Z SYM 020538d2     52 player_note_on
+2026-12-06T03:26:13.3824818Z SYM 02053906     24 sounding_add
+2026-12-06T03:26:13.3824913Z SYM 0205391e     22 brain_src
+2026-12-06T03:26:13.3824998Z SYM 02053934     64 held_notes
+2026-12-06T03:26:13.3825118Z SYM 02053974    234 brain_set_near_notes
+2026-12-06T03:26:13.3825202Z SYM 02053a5e   2972 key_in
+2026-12-06T03:26:13.3825296Z SYM 020545fa   1258 keys_play
+2026-12-06T03:26:13.3825379Z SYM 02054ae4    222 fill_hit
+2026-12-06T03:26:13.3825468Z SYM 02054bc2    538 next_pos
+2026-12-06T03:26:13.3825559Z SYM 02054ddc    554 resolve_set
+2026-12-06T03:26:13.3825646Z SYM 02055006    116 lane_masks_make
+2026-12-06T03:26:13.3825740Z SYM 0205507a    770 apply_locks
+2026-12-06T03:26:13.3825818Z SYM 0205537c    416 jump_set
+2026-12-06T03:26:13.3825904Z SYM 0205551c    224 groove_vel
+2026-12-06T03:26:13.3825985Z SYM 020555fc    342 kit_lanes
+2026-12-06T03:26:13.3826068Z SYM 02055752    734 kit_emit
+2026-12-06T03:26:13.3826152Z SYM 02055a30    806 kit_group
+2026-12-06T03:26:13.3826230Z SYM 02055d56    218 rand_wrap
+2026-12-06T03:26:13.3826313Z SYM 02055e30     26 rng_next
+2026-12-06T03:26:13.3826390Z SYM 02055e4a     44 len_of
+2026-12-06T03:26:13.3826473Z SYM 02055e76     50 rand_track
+2026-12-06T03:26:13.3826751Z SYM 02055ea8     44 skip_has
+2026-12-06T03:26:13.3826846Z SYM 02055ed4    684 step_note
+2026-12-06T03:26:13.3826926Z SYM 02056180     78 emit_note
+2026-12-06T03:26:13.3827015Z SYM 020561ce   2664 fire_notes
+2026-12-06T03:26:13.3827097Z SYM 02056c36   1088 arp_fire
+2026-12-06T03:26:13.3827176Z SYM 02057076    360 roll_fire
+2026-12-06T03:26:13.3827270Z SYM 020571de    358 step_roll_fire
+2026-12-06T03:26:13.3827468Z SYM 02057344  14666 seq_advance
+2026-12-06T03:26:13.3827565Z SYM 0205ac8e    434 seq_keys_live
+2026-12-06T03:26:13.3827650Z SYM 0205ae40     30 seq_start_at
+2026-12-06T03:26:13.3827735Z SYM 0205ae5e     24 seq_start
+2026-12-06T03:26:13.3827823Z SYM 0205ae76     12 seq_stop
+2026-12-06T03:26:13.3827905Z SYM 0205ae82     12 seq_continue
+2026-12-06T03:26:13.3827993Z SYM 0205ae8e     24 seq_song_pos
+2026-12-06T03:26:13.3828079Z SYM 0205aea6     18 seq_ext_clock
+2026-12-06T03:26:13.3828167Z SYM 0205aeb8     40 seq_cue_scene
+2026-12-06T03:26:13.3828247Z SYM 0205aee0     86 seq_cue_left
+2026-12-06T03:26:13.3828338Z SYM 0205af36     14 seq_set_scene
+2026-12-06T03:26:13.3828430Z SYM 0205af44     40 seq_cue_pattern
+2026-12-06T03:26:13.3828512Z SYM 0205af6c     66 seq_key
+2026-12-06T03:26:13.3828599Z SYM 0205afae     68 seq_key_midi
+2026-12-06T03:26:13.3828682Z SYM 0205aff2     40 seq_key_all_off
+2026-12-06T03:26:13.3828781Z SYM 0205b01a     36 seq_midi_notes_off
+2026-12-06T03:26:13.3828868Z SYM 0205b03e     70 seq_repeat
+2026-12-06T03:26:13.3828956Z SYM 0205b084     56 seq_brain_key
+2026-12-06T03:26:13.3829038Z SYM 0205b0bc     82 seq_punch_key
+2026-12-06T03:26:13.3829125Z SYM 0205b10e     30 seq_rec
+2026-12-06T03:26:13.3829210Z SYM 0205b12c    120 seq_rec_pos
+2026-12-06T03:26:13.3829291Z SYM 0205b1a4     86 seq_rec_knob
+2026-12-06T03:26:13.3829376Z SYM 0205b1fa     90 seq_bar_go
+2026-12-06T03:26:13.3829624Z app/dsp/synth.c:130:26: warning: unused variable 'WTNAME_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3829942Z static const char *const WTNAME_N[WT_NTABLE] = {"shapes", "nasal", "grit", "vocal", "spiral", "fold", "octaves",
+2026-12-06T03:26:13.3830025Z                          ^
+2026-12-06T03:26:13.3830263Z app/dsp/synth.c:142:26: warning: unused variable 'CANE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3830573Z static const char *const CANE_N[NCANE] = {"pluck", "bow", "reed", "flute", "bell", "drum"};   /* (dsp/braids.h) */
+2026-12-06T03:26:13.3830652Z                          ^
+2026-12-06T03:26:13.3830894Z app/dsp/synth.c:143:26: warning: unused variable 'VOILE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3831106Z static const char *const VOILE_N[NVOILE] = {"vosim", "vowel", "choir", "whisper"};
+2026-12-06T03:26:13.3831189Z                          ^
+2026-12-06T03:26:13.3831552Z app/dsp/synth.c:3608:24: warning: unused variable 'KNIT_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3831817Z static const tp_info_t KNIT_X_P[4] = {{"osc 2", 40, 88, 64, PK_BIPST, 0}, {"level", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3831903Z                        ^
+2026-12-06T03:26:13.3832135Z app/dsp/synth.c:3617:24: warning: unused variable 'RAYON_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3832392Z static const tp_info_t RAYON_X_P[4] = {{"fall", 0, 127, 0, PK_NUM, 0}, {"floor", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3832468Z                        ^
+2026-12-06T03:26:13.3832561Z 5 warnings generated.
+2026-12-06T03:26:13.3832768Z font T: BarlowSemiCondensed-SemiBold.ttf 10px h 12, digit adv 5, 3600 B
+2026-12-06T03:26:13.3832967Z font XS: BarlowSemiCondensed-SemiBold.ttf 12px h 15, digit adv 6, 7005 B
+2026-12-06T03:26:13.3833158Z font S: BarlowSemiCondensed-Medium.ttf 15px h 16, digit adv 7, 8576 B
+2026-12-06T03:26:13.3833334Z font B: BarlowSemiCondensed-Bold.ttf 15px h 16, digit adv 8, 8752 B
+2026-12-06T03:26:13.3833538Z font M: BarlowSemiCondensed-SemiBold.ttf 23px h 24, digit adv 12, 11832 B
+2026-12-06T03:26:13.3833722Z font L: BarlowSemiCondensed-Bold.ttf 31px h 32, digit adv 16, 19776 B
+2026-12-06T03:26:13.3833816Z font set barlow: 60782 B (approx)
+2026-12-06T03:26:13.3834251Z words: 196 own + 51 common -> /home/runner/work/fm1-loom/fm1-loom/app/web/words/b7a3be092d.json (5377 B)
+2026-12-06T03:26:13.3834388Z loader: image 9812 B at 0x1c0a800, bss end 0x1c122d4
+2026-12-06T03:26:13.3834479Z loader: ota.bin 8469 B
+2026-12-06T03:26:13.3834622Z font XS: ter-u12n.bdf 12px h 12, digit adv 6, 2127 B (runs)
+2026-12-06T03:26:13.3834765Z font S: ter-u16n.bdf 16px h 16, digit adv 8, 2470 B (runs)
+2026-12-06T03:26:13.3835010Z font B: ter-u16b.bdf 16px h 16, digit adv 8, 2429 B (runs)
+2026-12-06T03:26:13.3835163Z font M: Handjet-Bold.ttf 24px h 25, digit adv 10, 2319 B (runs)
+2026-12-06T03:26:13.3835315Z font L: Handjet-Bold.ttf 32px h 33, digit adv 13, 4751 B (runs)
+2026-12-06T03:26:13.3835405Z font set spider: 14096 B
+2026-12-06T03:26:13.3835538Z samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3835726Z   ok    the resource region: 88444 B (the 909 cymbals, the large type faces)
+2026-12-06T03:26:13.3836018Z size: 632 main-loop functions built for size; 18 in those files reachable from an interrupt keep -Os
+2026-12-06T03:26:13.3836144Z size: dsp/synth.c: 14 functions built for size
+2026-12-06T03:26:13.3836261Z size: dsp/drumline.c: 6 functions built for size
+2026-12-06T03:26:13.3836389Z size: dsp/digisophie.c: 0 functions built for size
+2026-12-06T03:26:13.3836498Z size: dsp/sample.c: 2 functions built for size
+2026-12-06T03:26:13.3836608Z size: dsp/fx.c: 8 functions built for size
+2026-12-06T03:26:13.3836723Z size: dsp/bass303.c: 4 functions built for size
+2026-12-06T03:26:13.3836833Z size: dsp/d909.c: 4 functions built for size
+2026-12-06T03:26:13.3836946Z size: dsp/bench.c: 0 functions built for size
+2026-12-06T03:26:13.3837056Z size: seq/pattern.c: 0 functions built for size
+2026-12-06T03:26:13.3837164Z size: seq/seq.c: 15 functions built for size
+2026-12-06T03:26:13.3837257Z   ok    .ram_text: 4438 insns, no calls
+2026-12-06T03:26:13.3837631Z   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them out of line): eng_run
+2026-12-06T03:26:13.3837786Z   ok    no soft-double routines (single-precision FPU only)
+2026-12-06T03:26:13.3837970Z   ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3838180Z   ok    boot_pack: .ram_text + .data 14920 B stored as 7520 B (LZMA, unpacked at boot)
+2026-12-06T03:26:13.3838383Z   ok    register access: felucca-bsp only (device/, include/ and the app clean)
+2026-12-06T03:26:13.3839026Z parts    USB audio in, backup and restore, the second core, a second USB MIDI port  (not built in: Bluetooth MIDI, Bluetooth MIDI devices, WiFi, USB audio out, screen mirroring, USB MIDI host, velocity and pressure)
+2026-12-06T03:26:13.3839225Z app      /home/runner/work/fm1-loom/fm1-loom/app/build/spider.bin  583472 B
+2026-12-06T03:26:13.3839473Z loader   /home/runner/work/fm1-loom/fm1-loom/app/build/loader/ota.bin  8469 B
+2026-12-06T03:26:13.3839827Z package  /home/runner/work/fm1-loom/fm1-loom/app/build/spider-smk37-elite.fwsc  652585 B, identity SMK-37 Elite_1000
+2026-12-06T03:26:13.3840052Z app/dsp/synth.c:130:26: warning: unused variable 'WTNAME_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3840354Z static const char *const WTNAME_N[WT_NTABLE] = {"shapes", "nasal", "grit", "vocal", "spiral", "fold", "octaves",
+2026-12-06T03:26:13.3840435Z                          ^
+2026-12-06T03:26:13.3840653Z app/dsp/synth.c:142:26: warning: unused variable 'CANE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3840947Z static const char *const CANE_N[NCANE] = {"pluck", "bow", "reed", "flute", "bell", "drum"};   /* (dsp/braids.h) */
+2026-12-06T03:26:13.3841023Z                          ^
+2026-12-06T03:26:13.3841242Z app/dsp/synth.c:143:26: warning: unused variable 'VOILE_N' [-Wunused-const-variable]
+2026-12-06T03:26:13.3841550Z static const char *const VOILE_N[NVOILE] = {"vosim", "vowel", "choir", "whisper"};
+2026-12-06T03:26:13.3841635Z                          ^
+2026-12-06T03:26:13.3841857Z app/dsp/synth.c:3608:24: warning: unused variable 'KNIT_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3842232Z static const tp_info_t KNIT_X_P[4] = {{"osc 2", 40, 88, 64, PK_BIPST, 0}, {"level", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3842318Z                        ^
+2026-12-06T03:26:13.3842539Z app/dsp/synth.c:3617:24: warning: unused variable 'RAYON_X_P' [-Wunused-const-variable]
+2026-12-06T03:26:13.3842790Z static const tp_info_t RAYON_X_P[4] = {{"fall", 0, 127, 0, PK_NUM, 0}, {"floor", 0, 127, 0, PK_PCT, 0},
+2026-12-06T03:26:13.3842973Z                        ^
+2026-12-06T03:26:13.3843061Z 5 warnings generated.
+2026-12-06T03:26:13.3843263Z font T: BarlowSemiCondensed-SemiBold.ttf 10px h 12, digit adv 5, 3600 B
+2026-12-06T03:26:13.3843455Z font XS: BarlowSemiCondensed-SemiBold.ttf 12px h 15, digit adv 6, 7005 B
+2026-12-06T03:26:13.3843643Z font S: BarlowSemiCondensed-Medium.ttf 15px h 16, digit adv 7, 8576 B
+2026-12-06T03:26:13.3843818Z font B: BarlowSemiCondensed-Bold.ttf 15px h 16, digit adv 8, 8752 B
+2026-12-06T03:26:13.3844020Z font M: BarlowSemiCondensed-SemiBold.ttf 23px h 24, digit adv 12, 11832 B
+2026-12-06T03:26:13.3844203Z font L: BarlowSemiCondensed-Bold.ttf 31px h 32, digit adv 16, 19776 B
+2026-12-06T03:26:13.3844296Z font set barlow: 60782 B (approx)
+2026-12-06T03:26:13.3844584Z words: 196 own + 51 common -> /home/runner/work/fm1-loom/fm1-loom/app/web/words/b7a3be092d.json (5377 B)
+2026-12-06T03:26:13.3844709Z loader: image 9808 B at 0x1c0a800, bss end 0x1c122c4
+2026-12-06T03:26:13.3844802Z loader: ota.bin 8468 B
+2026-12-06T03:26:13.3844940Z font XS: ter-u12n.bdf 12px h 12, digit adv 6, 2127 B (runs)
+2026-12-06T03:26:13.3845079Z font S: ter-u16n.bdf 16px h 16, digit adv 8, 2470 B (runs)
+2026-12-06T03:26:13.3845210Z font B: ter-u16b.bdf 16px h 16, digit adv 8, 2429 B (runs)
+2026-12-06T03:26:13.3845359Z font M: Handjet-Bold.ttf 24px h 25, digit adv 10, 2319 B (runs)
+2026-12-06T03:26:13.3845506Z font L: Handjet-Bold.ttf 32px h 33, digit adv 13, 4751 B (runs)
+2026-12-06T03:26:13.3845590Z font set spider: 14096 B
+2026-12-06T03:26:13.3845726Z samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3845912Z   ok    the resource region: 88444 B (the 909 cymbals, the large type faces)
+2026-12-06T03:26:13.3846190Z size: 632 main-loop functions built for size; 18 in those files reachable from an interrupt keep -Os
+2026-12-06T03:26:13.3846308Z size: dsp/synth.c: 14 functions built for size
+2026-12-06T03:26:13.3846424Z size: dsp/drumline.c: 6 functions built for size
+2026-12-06T03:26:13.3846553Z size: dsp/digisophie.c: 0 functions built for size
+2026-12-06T03:26:13.3846662Z size: dsp/sample.c: 2 functions built for size
+2026-12-06T03:26:13.3846771Z size: dsp/fx.c: 8 functions built for size
+2026-12-06T03:26:13.3846878Z size: dsp/bass303.c: 4 functions built for size
+2026-12-06T03:26:13.3846988Z size: dsp/d909.c: 4 functions built for size
+2026-12-06T03:26:13.3847099Z size: dsp/bench.c: 0 functions built for size
+2026-12-06T03:26:13.3847208Z size: seq/pattern.c: 0 functions built for size
+2026-12-06T03:26:13.3847314Z size: seq/seq.c: 15 functions built for size
+2026-12-06T03:26:13.3847408Z   ok    .ram_text: 4438 insns, no calls
+2026-12-06T03:26:13.3847774Z   ok    64-bit multiplies inlined beside loads (felucca-bsp docs/CPU.md: may corrupt a register; move them out of line): eng_run
+2026-12-06T03:26:13.3847921Z   ok    no soft-double routines (single-precision FPU only)
+2026-12-06T03:26:13.3848104Z   ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3848316Z   ok    boot_pack: .ram_text + .data 14920 B stored as 7520 B (LZMA, unpacked at boot)
+2026-12-06T03:26:13.3848518Z   ok    register access: felucca-bsp only (device/, include/ and the app clean)
+2026-12-06T03:26:13.3849156Z parts    USB audio in, backup and restore, the second core, a second USB MIDI port  (not built in: Bluetooth MIDI, Bluetooth MIDI devices, WiFi, USB audio out, screen mirroring, USB MIDI host, velocity and pressure)
+2026-12-06T03:26:13.3849353Z app      /home/runner/work/fm1-loom/fm1-loom/app/build/spider.bin  583472 B
+2026-12-06T03:26:13.3849655Z loader   /home/runner/work/fm1-loom/fm1-loom/app/build/loader/ota.bin  8468 B
+2026-12-06T03:26:13.3850014Z package  /home/runner/work/fm1-loom/fm1-loom/app/build/spider-smk37-mke.fwsc  652584 B, identity MKE-P37_1000
+2026-12-06T03:26:13.3870305Z ##[notice]samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3878907Z ##[notice]ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3880309Z ##[notice]samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3881634Z ##[notice]ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3882655Z ##[notice]samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:13.3883764Z ##[notice]ok    image 583472 B; RAM .data+.bss 74152 B of 98304; pool 308748 B of 344064
+2026-12-06T03:26:13.3936558Z ##[group]Run eval "$TEST"
+2026-12-06T03:26:13.3936695Z [36;1meval "$TEST"[0m
+2026-12-06T03:26:13.3979195Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-06T03:26:13.3979283Z env:
+2026-12-06T03:26:13.3979450Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:13.3979644Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:13.3979783Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:13.3979935Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:13.3980099Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:13.3980250Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:13.3980374Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:13.3980471Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:13.3983037Z   TEST: rc=0
+bash -euo pipefail > /tmp/l8-test.log 2>&1 <<'EOF' || rc=$?
+BOARD=smk37 ./build.sh --host
+mkdir -p /tmp/l8-scenarios
+sh tests/make_smk37_bank.sh > /dev/null   # (smk37_bank.xy's banks: the 180 KB filled, one made for 144 KB)
+for s in tests/scenarios_smk37/*.xy; do app/build/host/*-smk37_host "$s" /tmp/l8-scenarios; done
+cc -std=c99 -Wall -Wno-unused-function -o /tmp/smk_daw_test tests/smk_daw_test.c
+/tmp/smk_daw_test
+cc -std=c99 -Wall -Wno-unused-function -o /tmp/smk_mcu_test tests/smk_mcu_test.c
+/tmp/smk_mcu_test
+python3 tests/smk37_backup_test.py
+python3 tests/smk37_rescue_test.py
+EOF
+cat /tmp/l8-test.log
+if [ "$rc" != 0 ]; then
+  echo "::error title=Tests failed::$(tail -n 60 /tmp/l8-test.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  exit "$rc"
+fi
+
+2026-12-06T03:26:13.3983138Z ##[endgroup]
+2026-12-06T03:26:41.3150682Z In file included from /home/runner/work/fm1-loom/fm1-loom/app/app.c:11,
+2026-12-06T03:26:41.3151825Z                  from /home/runner/work/fm1-loom/fm1-loom/base/host/plat_host.c:763:
+2026-12-06T03:26:41.3153352Z /home/runner/work/fm1-loom/fm1-loom/app/pages.c: In function ‘pic_vco’:
+2026-12-06T03:26:41.3154975Z /home/runner/work/fm1-loom/fm1-loom/app/pages.c:4569:9: warning: missing initializer for field ‘py’ of ‘pen_t’ [-Wmissing-field-initializers]
+2026-12-06T03:26:41.3156100Z  4569 |         pen_t pc = {0, 0, 0};
+2026-12-06T03:26:41.3156535Z       |         ^~~~~
+2026-12-06T03:26:41.3157274Z /home/runner/work/fm1-loom/fm1-loom/app/pages.c:945:34: note: ‘py’ declared here
+2026-12-06T03:26:41.3158402Z   945 | typedef struct { float x, y, px, py; int down, steep; } pen_t;   /* (px, py: the last segment's start; steep: its axis,
+2026-12-06T03:26:41.3159314Z       |                                  ^~
+2026-12-06T03:26:41.3160632Z /home/runner/work/fm1-loom/fm1-loom/app/pages.c:4575:9: warning: missing initializer for field ‘py’ of ‘pen_t’ [-Wmissing-field-initializers]
+2026-12-06T03:26:41.3161653Z  4575 |         pen_t pn = {0, 0, 0};
+2026-12-06T03:26:41.3162013Z       |         ^~~~~
+2026-12-06T03:26:41.3162475Z /home/runner/work/fm1-loom/fm1-loom/app/pages.c:945:34: note: ‘py’ declared here
+2026-12-06T03:26:41.3163148Z   945 | typedef struct { float x, y, px, py; int down, steep; } pen_t;   /* (px, py: the last segment's start; steep: its axis,
+2026-12-06T03:26:41.3163652Z       |                                  ^~
+2026-12-06T03:26:41.3164023Z In file included from /home/runner/work/fm1-loom/fm1-loom/app/app.c:12:
+2026-12-06T03:26:41.3164551Z /home/runner/work/fm1-loom/fm1-loom/app/ui.c: In function ‘step_pitch’:
+2026-12-06T03:26:41.3165510Z /home/runner/work/fm1-loom/fm1-loom/app/ui.c:944:68: warning: operand of ‘?:’ changes signedness from ‘int’ to ‘unsigned int’ due to unsignedness of other operand [-Wsign-compare]
+2026-12-06T03:26:41.3166725Z   944 |         pats.lane[ln].val[s] = (uint8_t)(v == TUNE_0 ? LOCK_NONE : v);
+2026-12-06T03:26:41.3167133Z       |                                                                    ^
+2026-12-06T03:26:41.3167555Z font T: BarlowSemiCondensed-SemiBold.ttf 10px h 12, digit adv 5, 3600 B
+2026-12-06T03:26:41.3168263Z font XS: BarlowSemiCondensed-SemiBold.ttf 12px h 15, digit adv 6, 7005 B
+2026-12-06T03:26:41.3168753Z font S: BarlowSemiCondensed-Medium.ttf 15px h 16, digit adv 7, 8576 B
+2026-12-06T03:26:41.3169212Z font B: BarlowSemiCondensed-Bold.ttf 15px h 16, digit adv 8, 8752 B
+2026-12-06T03:26:41.3169695Z font M: BarlowSemiCondensed-SemiBold.ttf 23px h 24, digit adv 12, 11832 B
+2026-12-06T03:26:41.3170173Z font L: BarlowSemiCondensed-Bold.ttf 31px h 32, digit adv 16, 19776 B
+2026-12-06T03:26:41.3170541Z font set barlow: 60782 B (approx)
+2026-12-06T03:26:41.3171010Z words: 196 own + 51 common -> /home/runner/work/fm1-loom/fm1-loom/app/web/words/b7a3be092d.json (5377 B)
+2026-12-06T03:26:41.3173162Z font XS: ter-u12n.bdf 12px h 12, digit adv 6, 2127 B (runs)
+2026-12-06T03:26:41.3173818Z font S: ter-u16n.bdf 16px h 16, digit adv 8, 2470 B (runs)
+2026-12-06T03:26:41.3174442Z font B: ter-u16b.bdf 16px h 16, digit adv 8, 2429 B (runs)
+2026-12-06T03:26:41.3175162Z font M: Handjet-Bold.ttf 24px h 25, digit adv 10, 2319 B (runs)
+2026-12-06T03:26:41.3175914Z font L: Handjet-Bold.ttf 32px h 33, digit adv 13, 4751 B (runs)
+2026-12-06T03:26:41.3176537Z font set spider: 14096 B
+2026-12-06T03:26:41.3176995Z samples: 16, 88444 B; after the user slots 11, 42124 B
+2026-12-06T03:26:41.3177724Z   ok    the resource region: 88444 B (the 909 cymbals, the large type faces)
+2026-12-06T03:26:41.3178591Z host     /home/runner/work/fm1-loom/fm1-loom/app/build/host/spider-smk37_host
+2026-12-06T03:26:41.3179739Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3180981Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3181939Z   ok trk == 1
+2026-12-06T03:26:41.3182276Z   ok page "Steps"
+2026-12-06T03:26:41.3182612Z said!: step 1 on
+2026-12-06T03:26:41.3182946Z   ok note 1 1 1 == 1
+2026-12-06T03:26:41.3183293Z said!: step 10 on
+2026-12-06T03:26:41.3183705Z   ok note 1 1 10 == 1
+2026-12-06T03:26:41.3184053Z said!: step 1 off
+2026-12-06T03:26:41.3184382Z   ok note 1 1 1 == 0
+2026-12-06T03:26:41.3185163Z   pads: 000000 000000 000000 000000 000000 000000 000000 000000 |000000 2e0001 000000 000000 000000 000000 000000 000000  lit:
+2026-12-06T03:26:41.3186019Z said!: BAR 2
+2026-12-06T03:26:41.3186298Z   ok bar == 2
+2026-12-06T03:26:41.3186583Z said!: step 32 on
+2026-12-06T03:26:41.3186888Z   ok note 1 1 32 == 1
+2026-12-06T03:26:41.3187191Z said!: BAR 1
+2026-12-06T03:26:41.3187462Z   ok bar == 1
+2026-12-06T03:26:41.3187738Z said!: OCTAVE +1
+2026-12-06T03:26:41.3188031Z   ok bar == 1
+2026-12-06T03:26:41.3188306Z   ok said "OCTAVE"
+2026-12-06T03:26:41.3188605Z said!: OCTAVE +0
+2026-12-06T03:26:41.3188910Z   ok drumhits == 0
+2026-12-06T03:26:41.3189236Z   ok drumhits == 2
+2026-12-06T03:26:41.3189953Z   pads: a70004 ba1301 b45707 339e0d 098e69 1027ba ad8b7a 342924 |240001 240001 240001 240001 240001 240001 240001 240001  lit:
+2026-12-06T03:26:41.3190767Z   ok trk == 2
+2026-12-06T03:26:41.3191088Z   ok drumhits == 3
+2026-12-06T03:26:41.3191723Z said!: T1 100% level
+2026-12-06T03:26:41.3192078Z   ok par1.level == 127
+2026-12-06T03:26:41.3192437Z said!: T1 0% level
+2026-12-06T03:26:41.3192772Z   ok par1.level == 0
+2026-12-06T03:26:41.3193135Z said!: FADERS T5, T6, FX I, II
+2026-12-06T03:26:41.3193532Z said!: T5 50% level
+2026-12-06T03:26:41.3193978Z   ok par1.level == 0
+2026-12-06T03:26:41.3194318Z said!: T5 78% level
+2026-12-06T03:26:41.3194659Z   ok par5.level == 100
+2026-12-06T03:26:41.3195020Z   ok par1.level == 0
+2026-12-06T03:26:41.3195889Z   pads: a70004 ba1301 b45707 339e0d 098e69 1027ba ad8b7a 342924 |240001 240001 240001 240001 240001 240001 240001 240001  lit: FADERBANK
+2026-12-06T03:26:41.3196975Z   ok voices == 0
+2026-12-06T03:26:41.3197291Z   ok voices == 1
+2026-12-06T03:26:41.3197616Z   ok voices == 0
+2026-12-06T03:26:41.3197936Z   ok voices == 1
+2026-12-06T03:26:41.3198433Z host: 2249 ms simulated, 65 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3199237Z   ok par1.engine == 8
+2026-12-06T03:26:41.3199616Z   ok par1.d1.model == 10
+2026-12-06T03:26:41.3199991Z   ok par1.d1.k1 == 48
+2026-12-06T03:26:41.3200344Z   ok par1.d11.k1 == 58
+2026-12-06T03:26:41.3200709Z   ok par1.d3.mode == 3
+2026-12-06T03:26:41.3201069Z   ok par1.d4.mode == 3
+2026-12-06T03:26:41.3201806Z   ok peak -29.4 dBFS (min -40)
+2026-12-06T03:26:41.3202255Z   ok peak -29.4 dBFS (max -12)
+2026-12-06T03:26:41.3202669Z   ok peak -24.3 dBFS (min -40)
+2026-12-06T03:26:41.3203079Z   ok peak -24.3 dBFS (max -12)
+2026-12-06T03:26:41.3203448Z   ok peak -31.2 dBFS (min -40)
+2026-12-06T03:26:41.3203815Z   ok peak -31.2 dBFS (max -12)
+2026-12-06T03:26:41.3204196Z   ok peak -28.9 dBFS (min -40)
+2026-12-06T03:26:41.3204588Z   ok peak -28.9 dBFS (max -12)
+2026-12-06T03:26:41.3204971Z   ok peak -23.1 dBFS (min -40)
+2026-12-06T03:26:41.3205384Z   ok peak -23.1 dBFS (max -12)
+2026-12-06T03:26:41.3205779Z   ok peak -29.0 dBFS (min -40)
+2026-12-06T03:26:41.3206168Z   ok peak -29.0 dBFS (max -12)
+2026-12-06T03:26:41.3206415Z   ok peak -30.0 dBFS (min -40)
+2026-12-06T03:26:41.3206652Z   ok peak -30.0 dBFS (max -12)
+2026-12-06T03:26:41.3206888Z   ok peak -32.6 dBFS (min -40)
+2026-12-06T03:26:41.3207119Z   ok peak -32.6 dBFS (max -12)
+2026-12-06T03:26:41.3207353Z   ok peak -35.1 dBFS (min -40)
+2026-12-06T03:26:41.3207587Z   ok peak -35.1 dBFS (max -12)
+2026-12-06T03:26:41.3207819Z   ok peak -30.7 dBFS (min -40)
+2026-12-06T03:26:41.3208062Z   ok peak -30.7 dBFS (max -12)
+2026-12-06T03:26:41.3208296Z   ok peak -31.1 dBFS (min -40)
+2026-12-06T03:26:41.3208530Z   ok peak -31.1 dBFS (max -12)
+2026-12-06T03:26:41.3208766Z   ok page "Engine"
+2026-12-06T03:26:41.3209075Z host: 6332 ms simulated, 134 blits, render 0.5% of real time (host CPU)
+2026-12-06T03:26:41.3209684Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3210375Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3210803Z   ok trk == 2
+2026-12-06T03:26:41.3211008Z   ok par2.player == 0
+2026-12-06T03:26:41.3211225Z said!: ARP on
+2026-12-06T03:26:41.3211678Z   ok said "ARP"
+2026-12-06T03:26:41.3211900Z   ok par2.player == 1
+2026-12-06T03:26:41.3212119Z   ok page "Steps"
+2026-12-06T03:26:41.3212317Z said!: ARP off
+2026-12-06T03:26:41.3212521Z   ok said "ARP"
+2026-12-06T03:26:41.3212727Z   ok par2.player == 0
+2026-12-06T03:26:41.3212943Z said!: STRUM off
+2026-12-06T03:26:41.3213139Z   ok said "STRUM"
+2026-12-06T03:26:41.3213341Z   ok par2.player == 0
+2026-12-06T03:26:41.3213554Z said!: STRUM on
+2026-12-06T03:26:41.3213754Z   ok par2.player == 2
+2026-12-06T03:26:41.3213968Z   ok page "Players"
+2026-12-06T03:26:41.3214176Z   ok par2.player == 2
+2026-12-06T03:26:41.3214378Z   ok trk == 1
+2026-12-06T03:26:41.3214570Z   ok page "Players"
+2026-12-06T03:26:41.3214868Z host: 1985 ms simulated, 40 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3215478Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3216146Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3216592Z said!: NO PATTERNS load code 14
+2026-12-06T03:26:41.3216840Z   ok said "load code 14"
+2026-12-06T03:26:41.3217065Z   ok trigs2.1 == 0
+2026-12-06T03:26:41.3217273Z   ok tempo == 97
+2026-12-06T03:26:41.3217472Z said!: Tempo 100
+2026-12-06T03:26:41.3217680Z said!: NO PATTERNS load code 14
+2026-12-06T03:26:41.3217922Z   ok said "load code 14"
+2026-12-06T03:26:41.3218333Z   ok tempo == 97
+2026-12-06T03:26:41.3218629Z host: 10624 ms simulated, 102 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3219077Z samples: build/gen/user_bank_smk37_full.bin, 176692 B, 8 user samples
+2026-12-06T03:26:41.3219422Z   ok user == 8
+2026-12-06T03:26:41.3219615Z   ok rate8 == 32000
+2026-12-06T03:26:41.3219825Z   ok par6.engine == 6
+2026-12-06T03:26:41.3220041Z   ok trk == 6
+2026-12-06T03:26:41.3220366Z   ok peak -40.4 dBFS (min -50)
+2026-12-06T03:26:41.3220625Z   ok peak -40.4 dBFS (max -0.5)
+2026-12-06T03:26:41.3220876Z   ok peak -35.5 dBFS (min -50)
+2026-12-06T03:26:41.3221202Z samples: build/gen/user_bank_smk37_v144.bin, 29625 B, 2 user samples
+2026-12-06T03:26:41.3221861Z   ok user == 2
+2026-12-06T03:26:41.3222063Z   ok rate2 == 16000
+2026-12-06T03:26:41.3222362Z host: 2032 ms simulated, 85 blits, render 0.5% of real time (host CPU)
+2026-12-06T03:26:41.3222959Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3223631Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3224063Z   ok par2.cut == 50
+2026-12-06T03:26:41.3224268Z   ok page "Setup"
+2026-12-06T03:26:41.3224500Z said!: SMK-37 keys. MOD WHEEL filter, 13 of 23
+2026-12-06T03:26:41.3224802Z said!: CONTROL ALL cutoff all +50%
+2026-12-06T03:26:41.3225056Z   ok said "CONTROL ALL"
+2026-12-06T03:26:41.3225293Z said!: CONTROL ALL cutoff all +100%
+2026-12-06T03:26:41.3225544Z   ok par2.cut == 127
+2026-12-06T03:26:41.3225753Z   ok par3.cut == 127
+2026-12-06T03:26:41.3225954Z   ok par4.cut == 127
+2026-12-06T03:26:41.3226164Z said!: REVERTED cutoff all
+2026-12-06T03:26:41.3226396Z   ok said "REVERTED"
+2026-12-06T03:26:41.3226595Z   ok par2.cut == 50
+2026-12-06T03:26:41.3226812Z said!: CONTROL ALL cutoff all -100%
+2026-12-06T03:26:41.3227060Z   ok par2.cut == 0
+2026-12-06T03:26:41.3227278Z said!: PADS the bar's steps
+2026-12-06T03:26:41.3227507Z   ok said "PADS"
+2026-12-06T03:26:41.3227710Z   ok par2.cut == 0
+2026-12-06T03:26:41.3228008Z host: 6900 ms simulated, 52 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3228360Z   ok trk == 1
+2026-12-06T03:26:41.3228558Z   ok page "Steps"
+2026-12-06T03:26:41.3228759Z   ok bar == 1
+2026-12-06T03:26:41.3228951Z   ok bar == 2
+2026-12-06T03:26:41.3229133Z   ok bar == 1
+2026-12-06T03:26:41.3229324Z   ok pads_drums == 1
+2026-12-06T03:26:41.3229541Z   ok drumhits == 0
+2026-12-06T03:26:41.3229743Z   ok drumhits == 1
+2026-12-06T03:26:41.3229939Z   ok note 1 1 3 == 0
+2026-12-06T03:26:41.3230148Z   ok pads_drums == 0
+2026-12-06T03:26:41.3230351Z   ok note 1 1 3 == 3
+2026-12-06T03:26:41.3230546Z   ok note 1 1 3 == 0
+2026-12-06T03:26:41.3230745Z   ok page "Arrange"
+2026-12-06T03:26:41.3230947Z   ok page "Steps"
+2026-12-06T03:26:41.3231146Z   ok trk == 2
+2026-12-06T03:26:41.3231554Z   ok par2.cut == 127 (>120)
+2026-12-06T03:26:41.3231822Z   ok par2.cut == 30 (<40)
+2026-12-06T03:26:41.3232043Z   ok daw == 1
+2026-12-06T03:26:41.3232242Z   out 90 2A 5A -> USB
+2026-12-06T03:26:41.3232454Z   out 80 2A 00 -> USB
+2026-12-06T03:26:41.3232682Z   ok out 90 35 5F -> USB
+2026-12-06T03:26:41.3232910Z   ok out 80 35 00 -> USB
+2026-12-06T03:26:41.3233132Z   ok out 90 30 4F -> USB
+2026-12-06T03:26:41.3233348Z   ok out 90 41 5F -> USB
+2026-12-06T03:26:41.3233566Z   ok out B0 4A 03 -> USB
+2026-12-06T03:26:41.3233781Z   ok out B0 46 02 -> USB
+2026-12-06T03:26:41.3234002Z   ok out B0 6A 01 -> USB
+2026-12-06T03:26:41.3234216Z   ok out B0 15 64 -> USB
+2026-12-06T03:26:41.3234427Z   ok out 99 24 64 -> USB
+2026-12-06T03:26:41.3234638Z   ok out 89 24 00 -> USB
+2026-12-06T03:26:41.3235089Z   pads: 06122f 06122f 06122f 06122f 06122f 06122f 06122f 06122f |06122f 06122f 06122f 06122f 06122f 06122f 06122f 06122f  lit:
+2026-12-06T03:26:41.3235588Z   ok out B0 70 7F -> USB
+2026-12-06T03:26:41.3235804Z   ok out B0 70 00 -> USB
+2026-12-06T03:26:41.3236015Z   ok out B0 6F 7F -> USB
+2026-12-06T03:26:41.3236230Z   ok out B0 6F 00 -> USB
+2026-12-06T03:26:41.3236596Z   ok out E0 7F 7F -> USB
+2026-12-06T03:26:41.3236815Z   ok out B0 01 40 -> USB
+2026-12-06T03:26:41.3237024Z   ok daw == 1
+2026-12-06T03:26:41.3237215Z   ok local == 0
+2026-12-06T03:26:41.3237415Z   ok voices == 0
+2026-12-06T03:26:41.3237607Z   ok local == 1
+2026-12-06T03:26:41.3237796Z   ok voices == 1
+2026-12-06T03:26:41.3237987Z   ok dawch == 2
+2026-12-06T03:26:41.3238173Z   ok local == 1
+2026-12-06T03:26:41.3238479Z   ok out 91 35 5F -> USB
+2026-12-06T03:26:41.3238699Z   ok dawuser == 1
+2026-12-06T03:26:41.3238899Z   out 90 35 5F -> USB
+2026-12-06T03:26:41.3239103Z   out 80 35 00 -> USB
+2026-12-06T03:26:41.3239310Z   out 90 30 4F -> USB
+2026-12-06T03:26:41.3239511Z   out 80 30 00 -> USB
+2026-12-06T03:26:41.3239708Z   out 90 41 5F -> USB
+2026-12-06T03:26:41.3239906Z   out 80 41 00 -> USB
+2026-12-06T03:26:41.3240105Z   out B0 4A 03 -> USB
+2026-12-06T03:26:41.3240305Z   out B0 46 02 -> USB
+2026-12-06T03:26:41.3240507Z   out B0 6A 01 -> USB
+2026-12-06T03:26:41.3240724Z   out B0 15 64 -> USB
+2026-12-06T03:26:41.3240931Z   out 99 24 64 -> USB
+2026-12-06T03:26:41.3241134Z   out 89 24 00 -> USB
+2026-12-06T03:26:41.3241522Z   out B0 70 7F -> USB
+2026-12-06T03:26:41.3241745Z   out B0 70 00 -> USB
+2026-12-06T03:26:41.3241948Z   out B0 6F 7F -> USB
+2026-12-06T03:26:41.3242154Z   out B0 6F 00 -> USB
+2026-12-06T03:26:41.3242357Z   out E0 7F 7F -> USB
+2026-12-06T03:26:41.3242562Z   out E0 00 40 -> USB
+2026-12-06T03:26:41.3242762Z   out B0 01 40 -> USB
+2026-12-06T03:26:41.3242965Z   out B0 01 00 -> USB
+2026-12-06T03:26:41.3243165Z   out 90 3A 7F -> USB
+2026-12-06T03:26:41.3243364Z   out 91 3A 7F -> USB
+2026-12-06T03:26:41.3243567Z   out 80 3A 00 -> USB
+2026-12-06T03:26:41.3243766Z   out 81 3A 00 -> USB
+2026-12-06T03:26:41.3243971Z   out 91 35 5F -> USB
+2026-12-06T03:26:41.3244173Z   out 91 35 5F -> USB
+2026-12-06T03:26:41.3244371Z   out 81 35 00 -> USB
+2026-12-06T03:26:41.3244568Z   out 81 35 00 -> USB
+2026-12-06T03:26:41.3244777Z   ok out B1 1A 5A -> USB
+2026-12-06T03:26:41.3244993Z   ok dawobj == 702
+2026-12-06T03:26:41.3245198Z   ok daw == 1
+2026-12-06T03:26:41.3245389Z   ok dawch == 2
+2026-12-06T03:26:41.3245579Z   ok dawuser == 1
+2026-12-06T03:26:41.3245770Z   ok local == 1
+2026-12-06T03:26:41.3245956Z   ok daw == 0
+2026-12-06T03:26:41.3246145Z   ok dawobj == 602
+2026-12-06T03:26:41.3246341Z   ok daw == 0
+2026-12-06T03:26:41.3246632Z host: 8279 ms simulated, 137 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3247001Z   ok page "Arrange"
+2026-12-06T03:26:41.3247206Z   ok trk == 1
+2026-12-06T03:26:41.3247389Z   ok trk == 2
+2026-12-06T03:26:41.3247576Z   ok drumhits == 0
+2026-12-06T03:26:41.3247771Z   ok drumhits == 1
+2026-12-06T03:26:41.3247965Z   ok drumhits == 2
+2026-12-06T03:26:41.3248402Z   pads: a70004 ba1301 b45707 339e0d 098e69 1027ba ad8b7a 342924 |240001 240001 240001 240001 240001 240001 240001 240001  lit:
+2026-12-06T03:26:41.3248894Z   ok page "Arrange"
+2026-12-06T03:26:41.3249329Z   pads: a70004 ba1301 b45707 339e0d 098e69 1027ba ad8b7a 342924 |d60106 240001 240001 240001 240001 240001 240001 240001  lit:
+2026-12-06T03:26:41.3249817Z   ok drumhits == 7
+2026-12-06T03:26:41.3250232Z   pads: 241101 241101 241101 d86909 241101 241101 241101 241101 |240001 240001 240001 240001 240001 240001 240001 240001  lit:
+2026-12-06T03:26:41.3250706Z   ok page "Arrange"
+2026-12-06T03:26:41.3250907Z   ok drumhits == 16
+2026-12-06T03:26:41.3251107Z   ok drumhits == 17
+2026-12-06T03:26:41.3251454Z   ok playing == 1
+2026-12-06T03:26:41.3251701Z   ok playing == 0
+2026-12-06T03:26:41.3251903Z   ok note 1 1 1 == 0
+2026-12-06T03:26:41.3252110Z   ok note 1 1 2 == 2
+2026-12-06T03:26:41.3252315Z   ok note 1 1 3 == 2
+2026-12-06T03:26:41.3252514Z   ok note 1 1 4 == 2
+2026-12-06T03:26:41.3252713Z   ok note 1 1 5 == 2
+2026-12-06T03:26:41.3252910Z   ok note 1 1 6 == 0
+2026-12-06T03:26:41.3253106Z   ok trk == 2
+2026-12-06T03:26:41.3253294Z   ok page "LFO"
+2026-12-06T03:26:41.3253489Z   ok page "Steps"
+2026-12-06T03:26:41.3253679Z   ok trk == 1
+2026-12-06T03:26:41.3253870Z   ok pads_drums == 1
+2026-12-06T03:26:41.3254074Z   ok note 1 1 13 == 0
+2026-12-06T03:26:41.3254686Z   pads: a70004 ba1301 b45707 339e0d 098e69 1027ba ad8b7a 342924 |240001 240001 240001 240001 240001 240001 240001 240001  lit: KNOBBANK
+2026-12-06T03:26:41.3255308Z host: 4924 ms simulated, 58 blits, render 0.4% of real time (host CPU)
+2026-12-06T03:26:41.3255657Z   ok note 2 1 1 == 40
+2026-12-06T03:26:41.3255860Z   ok note 6 1 2 == 48
+2026-12-06T03:26:41.3256062Z   ok trigs2.1 == 1
+2026-12-06T03:26:41.3256370Z   ok trigs6.1 == 1
+2026-12-06T03:26:41.3256567Z   ok trigs7.1 == 1
+2026-12-06T03:26:41.3256764Z   ok par6.level == 77
+2026-12-06T03:26:41.3256973Z   ok par9.level == 66
+2026-12-06T03:26:41.3257184Z   ok lane 2 1 cut: 1 steps
+2026-12-06T03:26:41.3257407Z   ok lanes == 1
+2026-12-06T03:26:41.3257600Z   ok spat1.6 == 1
+2026-12-06T03:26:41.3257798Z   ok spat1.7 == 1
+2026-12-06T03:26:41.3257992Z   ok spat2.1 == 2
+2026-12-06T03:26:41.3258182Z   ok spat2.7 == 2
+2026-12-06T03:26:41.3258376Z   ok spat2.8 == 2
+2026-12-06T03:26:41.3258570Z   ok smute2 == 129
+2026-12-06T03:26:41.3258777Z   ok weave 1 1 == 0x41 4
+2026-12-06T03:26:41.3259000Z   ok weave 1 5 == 0x80 2
+2026-12-06T03:26:41.3259212Z   ok par7.e1 == 0
+2026-12-06T03:26:41.3259406Z   ok par7.e4 == 2
+2026-12-06T03:26:41.3259604Z   ok par3.lspeed == 7
+2026-12-06T03:26:41.3259815Z   ok par4.lspeed == 0
+2026-12-06T03:26:41.3260032Z   ok par5.lspeed == 8
+2026-12-06T03:26:41.3260236Z   ok trigs3.1 == 1
+2026-12-06T03:26:41.3260436Z   ok note 2 1 1 == 40
+2026-12-06T03:26:41.3260645Z   ok note 6 1 2 == 48
+2026-12-06T03:26:41.3260849Z   ok trigs7.1 == 1
+2026-12-06T03:26:41.3261049Z   ok smute2 == 129
+2026-12-06T03:26:41.3261250Z   ok weave 1 1 == 0x41 4
+2026-12-06T03:26:41.3261697Z   ok par7.e4 == 2
+2026-12-06T03:26:41.3261904Z   ok par3.lspeed == 7
+2026-12-06T03:26:41.3262111Z   ok lanes == 1
+2026-12-06T03:26:41.3262400Z host: 1260 ms simulated, 20 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3263002Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3263680Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3264094Z   ok trk == 2
+2026-12-06T03:26:41.3264281Z   ok fbank == 0
+2026-12-06T03:26:41.3264485Z said!: FADERS T5, T6, FX I, II
+2026-12-06T03:26:41.3264727Z   ok said "T5, T6, FX I, II"
+2026-12-06T03:26:41.3264953Z   ok fbank == 1
+2026-12-06T03:26:41.3265169Z said!: FADERS cutoff, res, send I, II
+2026-12-06T03:26:41.3265424Z   ok said "cutoff"
+2026-12-06T03:26:41.3265623Z   ok fbank == 2
+2026-12-06T03:26:41.3265831Z said!: T2 cutoff 78%
+2026-12-06T03:26:41.3266037Z   ok par2.cut == 100
+2026-12-06T03:26:41.3266247Z   ok said "cutoff 78%"
+2026-12-06T03:26:41.3266464Z said!: T2 resonance 50%
+2026-12-06T03:26:41.3266681Z   ok par2.res == 64
+2026-12-06T03:26:41.3266887Z said!: T2 send I 100%
+2026-12-06T03:26:41.3267094Z   ok par2.send1 == 127
+2026-12-06T03:26:41.3267307Z said!: T2 send II 23%
+2026-12-06T03:26:41.3267512Z   ok par2.send2 == 30
+2026-12-06T03:26:41.3267726Z   ok par1.level == 100
+2026-12-06T03:26:41.3267931Z   ok trk == 1
+2026-12-06T03:26:41.3268131Z said!: T1 send I 15%
+2026-12-06T03:26:41.3268343Z   ok par1.d1.send1 == 20
+2026-12-06T03:26:41.3268565Z said!: FADERS T1 to T4
+2026-12-06T03:26:41.3268773Z   ok said "T1 to T4"
+2026-12-06T03:26:41.3268971Z   ok fbank == 0
+2026-12-06T03:26:41.3269166Z said!: T1 62% level
+2026-12-06T03:26:41.3269363Z   ok said "level"
+2026-12-06T03:26:41.3269656Z host: 1300 ms simulated, 31 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3269997Z   ok kv == 3
+2026-12-06T03:26:41.3270189Z   ok touch == 4
+2026-12-06T03:26:41.3270383Z   ok page "Setup"
+2026-12-06T03:26:41.3270587Z   ok kv == 7
+2026-12-06T03:26:41.3270775Z   ok touch == 4
+2026-12-06T03:26:41.3270966Z   ok daw == 1
+2026-12-06T03:26:41.3271160Z   out 90 24 64 -> USB
+2026-12-06T03:26:41.3271605Z   out 80 24 00 -> USB
+2026-12-06T03:26:41.3271846Z   ok out 90 35 64 -> USB
+2026-12-06T03:26:41.3272080Z   ok out 90 30 64 -> USB
+2026-12-06T03:26:41.3272436Z   ok kv == 0
+2026-12-06T03:26:41.3272626Z   ok touch == 1
+2026-12-06T03:26:41.3272825Z   ok local == 0
+2026-12-06T03:26:41.3273022Z   ok out 90 35 1E -> USB
+2026-12-06T03:26:41.3273237Z   ok kv == 1
+2026-12-06T03:26:41.3273426Z   ok touch == 2
+2026-12-06T03:26:41.3273615Z   ok kvobj == 2
+2026-12-06T03:26:41.3273905Z host: 4552 ms simulated, 70 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3274398Z projsave: slot 1 "lo8", 7 % of the slot
+2026-12-06T03:26:41.3274675Z   ok par1.engine == 8
+2026-12-06T03:26:41.3274890Z   ok par2.engine == 12
+2026-12-06T03:26:41.3275104Z   ok par3.engine == 11
+2026-12-06T03:26:41.3275311Z   ok name3 == 103
+2026-12-06T03:26:41.3275516Z   ok par4.engine == 10
+2026-12-06T03:26:41.3275725Z   ok par5.engine == 13
+2026-12-06T03:26:41.3275933Z   ok par6.engine == 6
+2026-12-06T03:26:41.3276149Z   ok par2.engine == 12
+2026-12-06T03:26:41.3276358Z   ok par3.engine == 11
+2026-12-06T03:26:41.3276571Z   ok par4.engine == 10
+2026-12-06T03:26:41.3276780Z   ok par5.engine == 13
+2026-12-06T03:26:41.3276995Z   ok par6.engine == 6
+2026-12-06T03:26:41.3277205Z   ok par4.engine == 10
+2026-12-06T03:26:41.3277419Z   ok par5.engine == 13
+2026-12-06T03:26:41.3277730Z host: 800 ms simulated, 15 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3278174Z host: 7228 ms simulated, 188 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3278527Z   ok tempo == 97
+2026-12-06T03:26:41.3278745Z   ok trigs2.1 == 2
+2026-12-06T03:26:41.3279200Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 97, scene 1. steps on: none.
+2026-12-06T03:26:41.3279841Z said: PADS: steps. keys: play. PLAY: play. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3280253Z said!: OLDER SAVE load code 24
+2026-12-06T03:26:41.3280501Z   ok said "load code 24"
+2026-12-06T03:26:41.3280721Z   ok tempo == 97
+2026-12-06T03:26:41.3280922Z   ok trigs2.1 == 1
+2026-12-06T03:26:41.3281153Z said!: REPLACE PROJECT 1? SEL: yes. HOME: no.
+2026-12-06T03:26:41.3281655Z   ok said "REPLACE PROJECT 1"
+2026-12-06T03:26:41.3281908Z said!: SAVED slot 1
+2026-12-06T03:26:41.3282243Z said: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0.
+2026-12-06T03:26:41.3282623Z   ok said "SAVED"
+2026-12-06T03:26:41.3282829Z   ok trigs2.1 == 1
+2026-12-06T03:26:41.3283028Z   ok tempo == 97
+2026-12-06T03:26:41.3283225Z   ok trigs2.1 == 1
+2026-12-06T03:26:41.3283558Z host: 7094 ms simulated, 120 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3283913Z   ok trk == 3
+2026-12-06T03:26:41.3284106Z   ok held == 1
+2026-12-06T03:26:41.3284298Z   ok rem1 == 49
+2026-12-06T03:26:41.3284485Z   ok held == 0
+2026-12-06T03:26:41.3284671Z   ok rem1 == 49
+2026-12-06T03:26:41.3284866Z   ok held == 6
+2026-12-06T03:26:41.3285052Z   ok rem1 == 49
+2026-12-06T03:26:41.3285238Z   ok rem4 == 60
+2026-12-06T03:26:41.3285427Z   ok voices == 6
+2026-12-06T03:26:41.3285622Z   ok held == 0
+2026-12-06T03:26:41.3285808Z   ok rem1 == 83
+2026-12-06T03:26:41.3285998Z   ok steprec == 1
+2026-12-06T03:26:41.3286203Z   ok note 3 1 1 == 83
+2026-12-06T03:26:41.3286415Z   ok note 3 1 2 == 49
+2026-12-06T03:26:41.3286617Z   ok steprec == 0
+2026-12-06T03:26:41.3286904Z host: 1600 ms simulated, 59 blits, render 0.6% of real time (host CPU)
+2026-12-06T03:26:41.3287502Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3288178Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3288600Z   ok page "Mix"
+2026-12-06T03:26:41.3288792Z   ok mute == 0
+2026-12-06T03:26:41.3289145Z said!: MUTED THROW
+2026-12-06T03:26:41.3289711Z   ok mute == 128
+2026-12-06T03:26:41.3305599Z   ok said "MUTED"
+2026-12-06T03:26:41.3305905Z said!: UNMUTED THROW
+2026-12-06T03:26:41.3306135Z   ok mute == 0
+2026-12-06T03:26:41.3306339Z said!: MUTED COND
+2026-12-06T03:26:41.3306543Z   ok mute == 64
+2026-12-06T03:26:41.3306750Z   ok said "MUTED"
+2026-12-06T03:26:41.3307176Z said!: UNMUTED COND
+2026-12-06T03:26:41.3307380Z   ok mute == 0
+2026-12-06T03:26:41.3307563Z said!: FX I
+2026-12-06T03:26:41.3307743Z   ok page "FX I"
+2026-12-06T03:26:41.3307934Z said!: FX II
+2026-12-06T03:26:41.3308118Z   ok page "FX II"
+2026-12-06T03:26:41.3308311Z   ok page "Mix"
+2026-12-06T03:26:41.3308510Z said!: MUTED T6
+2026-12-06T03:26:41.3308694Z   ok mute == 32
+2026-12-06T03:26:41.3308887Z said!: FADERS T5, T6, FX I, II
+2026-12-06T03:26:41.3309236Z   ok fbank == 1
+2026-12-06T03:26:41.3309436Z said!: FX I 78% level
+2026-12-06T03:26:41.3309652Z   ok par9.level == 100
+2026-12-06T03:26:41.3309865Z said!: T5 50% level
+2026-12-06T03:26:41.3310067Z   ok par5.level == 64
+2026-12-06T03:26:41.3310370Z host: 4028 ms simulated, 40 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3310976Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3311884Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3312317Z   ok pedalset == 0
+2026-12-06T03:26:41.3312514Z   ok trk == 3
+2026-12-06T03:26:41.3312701Z   ok page "Setup"
+2026-12-06T03:26:41.3312931Z said!: Setup list. Bluetooth. BT MIDI on, 1 of 23
+2026-12-06T03:26:41.3313228Z   ok pedalset == 10000000
+2026-12-06T03:26:41.3313582Z said!: Setup, page 6 of 7. all tracks: LIGHTS on, CLOCK receive, NOTES on, THEME web.
+2026-12-06T03:26:41.3313983Z   ok voices == 1 (>0)
+2026-12-06T03:26:41.3314183Z   ok voices == 0
+2026-12-06T03:26:41.3314374Z said!: Play
+2026-12-06T03:26:41.3314561Z   ok playing == 1
+2026-12-06T03:26:41.3314748Z   ok playing == 1
+2026-12-06T03:26:41.3314934Z said!: Stop
+2026-12-06T03:26:41.3315114Z   ok playing == 0
+2026-12-06T03:26:41.3315324Z said!: PEDAL LEARN PEDAL first (Setup)
+2026-12-06T03:26:41.3315600Z   ok said "LEARN PEDAL first"
+2026-12-06T03:26:41.3315838Z said!: PEDAL heel down
+2026-12-06T03:26:41.3316050Z   ok said "heel down"
+2026-12-06T03:26:41.3316382Z said: Setup, page 6 of 7. all tracks: LIGHTS on, CLOCK receive, NOTES on, THEME web.
+2026-12-06T03:26:41.3316778Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3317015Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3317253Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3317479Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3317704Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3317929Z said!: PEDAL heel down (900)
+2026-12-06T03:26:41.3318159Z said!: PEDAL now toe down
+2026-12-06T03:26:41.3318379Z   ok said "toe down"
+2026-12-06T03:26:41.3318589Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3318821Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3319040Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3319263Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3319480Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3319706Z said!: PEDAL toe down (100)
+2026-12-06T03:26:41.3319937Z said!: PEDAL learned: heel 900 toe 100
+2026-12-06T03:26:41.3320196Z   ok said "PEDAL learned: heel"
+2026-12-06T03:26:41.3320437Z   ok pedalset == 39010101
+2026-12-06T03:26:41.3320647Z said!: T3 wah 74%
+2026-12-06T03:26:41.3320835Z said!: T3 wah 62%
+2026-12-06T03:26:41.3321019Z said!: T3 wah 55%
+2026-12-06T03:26:41.3321201Z said!: T3 wah 52%
+2026-12-06T03:26:41.3321604Z said!: T3 wah 51%
+2026-12-06T03:26:41.3321800Z   ok par3.cut == 65 (>60)
+2026-12-06T03:26:41.3322011Z   ok par3.cut == 65 (<68)
+2026-12-06T03:26:41.3322223Z   ok said "wah"
+2026-12-06T03:26:41.3322417Z said!: T3 wah 25%
+2026-12-06T03:26:41.3322602Z said!: T3 wah 12%
+2026-12-06T03:26:41.3322786Z said!: T3 wah 6%
+2026-12-06T03:26:41.3322972Z said!: T3 wah 3%
+2026-12-06T03:26:41.3323155Z said!: T3 wah 1%
+2026-12-06T03:26:41.3323338Z said!: T3 wah 0%
+2026-12-06T03:26:41.3323526Z   ok par3.cut == 0
+2026-12-06T03:26:41.3323840Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0.
+2026-12-06T03:26:41.3324220Z   ok pedalset == 39010101
+2026-12-06T03:26:41.3324433Z   ok daw == 1
+2026-12-06T03:26:41.3324629Z   out 92 3A 7F -> USB
+2026-12-06T03:26:41.3324991Z   out 82 3A 00 -> USB
+2026-12-06T03:26:41.3325199Z   ok out B0 0B 7F -> USB
+2026-12-06T03:26:41.3325515Z host: 15782 ms simulated, 106 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3325861Z   ok trk == 4
+2026-12-06T03:26:41.3326055Z   ok par4.engine == 10
+2026-12-06T03:26:41.3326266Z   ok par4.engine == 10
+2026-12-06T03:26:41.3326468Z   ok par4.engine == 10
+2026-12-06T03:26:41.3326671Z   ok par4.engine == 10
+2026-12-06T03:26:41.3326984Z   ok trk == 5
+2026-12-06T03:26:41.3327172Z   ok par5.engine == 13
+2026-12-06T03:26:41.3327380Z   ok par5.engine == 13
+2026-12-06T03:26:41.3327676Z host: 4300 ms simulated, 119 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3328020Z   ok daw == 1
+2026-12-06T03:26:41.3328198Z   ok rconn == 0
+2026-12-06T03:26:41.3328383Z   ok dawuser == 2
+2026-12-06T03:26:41.3328572Z   ok reaper == 1
+2026-12-06T03:26:41.3328765Z   ok out F0 00 00 -> USB2
+2026-12-06T03:26:41.3328978Z   ok out 66 14 01 -> USB2
+2026-12-06T03:26:41.3329190Z   ok out 58 59 5A -> USB2
+2026-12-06T03:26:41.3329397Z   ok rconn == 0
+2026-12-06T03:26:41.3329583Z   out F0 00 00 -> USB2
+2026-12-06T03:26:41.3329783Z   out 66 14 01 -> USB2
+2026-12-06T03:26:41.3329977Z   out 58 59 5A -> USB2
+2026-12-06T03:26:41.3330171Z   out F7 00 00 -> USB2
+2026-12-06T03:26:41.3330361Z   ok rconn == 1
+2026-12-06T03:26:41.3330545Z   ok voices == 0
+2026-12-06T03:26:41.3330740Z   ok out 90 5E 7F -> USB2
+2026-12-06T03:26:41.3330956Z   ok out 90 5E 00 -> USB2
+2026-12-06T03:26:41.3331162Z   ok litPLAY == 1
+2026-12-06T03:26:41.3331547Z   out 90 5E 7F -> USB2
+2026-12-06T03:26:41.3331760Z   out 90 5E 00 -> USB2
+2026-12-06T03:26:41.3331962Z   ok out 90 5D 7F -> USB2
+2026-12-06T03:26:41.3332177Z   ok out 90 5D 00 -> USB2
+2026-12-06T03:26:41.3332394Z   ok not out 90 5E 7F -> USB2
+2026-12-06T03:26:41.3332615Z   ok litPLAY == 0
+2026-12-06T03:26:41.3332808Z   ok out 90 5F 7F -> USB2
+2026-12-06T03:26:41.3333016Z   ok out 90 5F 00 -> USB2
+2026-12-06T03:26:41.3333221Z   ok out 90 56 7F -> USB2
+2026-12-06T03:26:41.3333431Z   ok out 90 59 7F -> USB2
+2026-12-06T03:26:41.3333635Z   ok out 90 32 7F -> USB2
+2026-12-06T03:26:41.3333840Z   ok out 90 65 7F -> USB2
+2026-12-06T03:26:41.3334044Z   ok out 90 54 7F -> USB2
+2026-12-06T03:26:41.3334249Z   ok out 90 51 7F -> USB2
+2026-12-06T03:26:41.3334463Z   ok out 90 50 7F -> USB2
+2026-12-06T03:26:41.3334665Z   ok litLFO == 1
+2026-12-06T03:26:41.3334855Z   ok litARP == 0
+2026-12-06T03:26:41.3335049Z   out 90 5D 7F -> USB2
+2026-12-06T03:26:41.3335256Z   out 90 5D 00 -> USB2
+2026-12-06T03:26:41.3335455Z   out 90 5F 7F -> USB2
+2026-12-06T03:26:41.3335653Z   out 90 5F 00 -> USB2
+2026-12-06T03:26:41.3335850Z   out 90 56 7F -> USB2
+2026-12-06T03:26:41.3336043Z   out 90 56 00 -> USB2
+2026-12-06T03:26:41.3336239Z   out 90 59 7F -> USB2
+2026-12-06T03:26:41.3336441Z   out 90 59 00 -> USB2
+2026-12-06T03:26:41.3336634Z   out 90 32 7F -> USB2
+2026-12-06T03:26:41.3336830Z   out 90 32 00 -> USB2
+2026-12-06T03:26:41.3337023Z   out 90 65 7F -> USB2
+2026-12-06T03:26:41.3337219Z   out 90 65 00 -> USB2
+2026-12-06T03:26:41.3337419Z   out 90 54 7F -> USB2
+2026-12-06T03:26:41.3337618Z   out 90 54 00 -> USB2
+2026-12-06T03:26:41.3337811Z   out 90 51 7F -> USB2
+2026-12-06T03:26:41.3338005Z   out 90 51 00 -> USB2
+2026-12-06T03:26:41.3338195Z   out 90 50 7F -> USB2
+2026-12-06T03:26:41.3338387Z   out 90 50 00 -> USB2
+2026-12-06T03:26:41.3338590Z   ok out 90 2E 7F -> USB2
+2026-12-06T03:26:41.3338801Z   ok out 90 2E 00 -> USB2
+2026-12-06T03:26:41.3339013Z   ok out 90 2F 7F -> USB2
+2026-12-06T03:26:41.3339221Z   ok out 90 31 7F -> USB2
+2026-12-06T03:26:41.3339428Z   ok out 90 31 00 -> USB2
+2026-12-06T03:26:41.3339633Z   out 90 2E 7F -> USB2
+2026-12-06T03:26:41.3339827Z   out 90 2E 00 -> USB2
+2026-12-06T03:26:41.3340019Z   out 90 2F 7F -> USB2
+2026-12-06T03:26:41.3340212Z   out 90 2F 00 -> USB2
+2026-12-06T03:26:41.3340405Z   out 90 31 7F -> USB2
+2026-12-06T03:26:41.3340600Z   out 90 31 00 -> USB2
+2026-12-06T03:26:41.3340802Z   ok out B0 10 01 -> USB2
+2026-12-06T03:26:41.3341008Z   ok out B0 11 02 -> USB2
+2026-12-06T03:26:41.3341566Z   ok out B0 12 43 -> USB2
+2026-12-06T03:26:41.3341786Z   out B0 10 01 -> USB2
+2026-12-06T03:26:41.3341984Z   out B0 11 02 -> USB2
+2026-12-06T03:26:41.3342180Z   out B0 12 43 -> USB2
+2026-12-06T03:26:41.3342376Z   ok out B0 3C 02 -> USB2
+2026-12-06T03:26:41.3342588Z   ok out BF 66 41 -> USB
+2026-12-06T03:26:41.3342796Z   ok out BF 67 3F -> USB
+2026-12-06T03:26:41.3343003Z   ok out BF 68 41 -> USB
+2026-12-06T03:26:41.3343331Z   ok out BF 69 41 -> USB
+2026-12-06T03:26:41.3343550Z   out B0 3C 02 -> USB2
+2026-12-06T03:26:41.3343748Z   out BF 66 41 -> USB
+2026-12-06T03:26:41.3343950Z   out BF 67 3F -> USB
+2026-12-06T03:26:41.3344143Z   out BF 68 41 -> USB
+2026-12-06T03:26:41.3344335Z   out BF 69 41 -> USB
+2026-12-06T03:26:41.3344533Z   ok out BF 6B 7F -> USB
+2026-12-06T03:26:41.3344742Z   ok out BF 6A 7F -> USB
+2026-12-06T03:26:41.3344947Z   ok out 90 5C 7F -> USB2
+2026-12-06T03:26:41.3345155Z   ok out 90 5B 7F -> USB2
+2026-12-06T03:26:41.3345370Z   ok out BF 6F 7F -> USB
+2026-12-06T03:26:41.3345577Z   ok out 90 51 7F -> USB2
+2026-12-06T03:26:41.3345796Z   out BF 6B 7F -> USB
+2026-12-06T03:26:41.3345994Z   out BF 6A 7F -> USB
+2026-12-06T03:26:41.3346190Z   out 90 5C 7F -> USB2
+2026-12-06T03:26:41.3346387Z   out 90 5C 00 -> USB2
+2026-12-06T03:26:41.3346584Z   out 90 5B 7F -> USB2
+2026-12-06T03:26:41.3346782Z   out 90 5B 00 -> USB2
+2026-12-06T03:26:41.3346976Z   out BF 6F 7F -> USB
+2026-12-06T03:26:41.3347176Z   out 90 51 7F -> USB2
+2026-12-06T03:26:41.3347375Z   out 90 51 00 -> USB2
+2026-12-06T03:26:41.3347573Z   ok not out E0 28 28 -> USB2
+2026-12-06T03:26:41.3347791Z   ok rpick == 0
+2026-12-06T03:26:41.3347981Z   ok out E0 6E 6E -> USB2
+2026-12-06T03:26:41.3348191Z   ok rpick == 1
+2026-12-06T03:26:41.3348378Z   ok out E0 64 64 -> USB2
+2026-12-06T03:26:41.3348582Z   ok out E1 32 32 -> USB2
+2026-12-06T03:26:41.3348790Z   ok out E7 46 46 -> USB2
+2026-12-06T03:26:41.3348992Z   out E0 6E 6E -> USB2
+2026-12-06T03:26:41.3349189Z   out E0 64 64 -> USB2
+2026-12-06T03:26:41.3349386Z   out E1 32 32 -> USB2
+2026-12-06T03:26:41.3349582Z   out E7 46 46 -> USB2
+2026-12-06T03:26:41.3349774Z   ok rpage == 0
+2026-12-06T03:26:41.3349959Z   ok out 99 24 64 -> USB
+2026-12-06T03:26:41.3350164Z   ok out 89 24 00 -> USB
+2026-12-06T03:26:41.3350379Z   ok out 99 2C 5A -> USB
+2026-12-06T03:26:41.3350580Z   ok rpage == 1
+2026-12-06T03:26:41.3350759Z   ok litSEQ == 1
+2026-12-06T03:26:41.3350944Z   out 99 24 64 -> USB
+2026-12-06T03:26:41.3351139Z   out 89 24 00 -> USB
+2026-12-06T03:26:41.3351547Z   out 99 2C 5A -> USB
+2026-12-06T03:26:41.3351759Z   out 89 2C 00 -> USB
+2026-12-06T03:26:41.3351960Z   ok out 90 18 7F -> USB2
+2026-12-06T03:26:41.3352173Z   ok out 90 18 00 -> USB2
+2026-12-06T03:26:41.3352381Z   ok out 90 11 7F -> USB2
+2026-12-06T03:26:41.3352587Z   ok out 90 02 7F -> USB2
+2026-12-06T03:26:41.3352804Z   ok out 90 0B 7F -> USB2
+2026-12-06T03:26:41.3353011Z   ok rpad0 == 255 (>200)
+2026-12-06T03:26:41.3353221Z   ok rpad1 == 39 (<80)
+2026-12-06T03:26:41.3353421Z   ok rpad9 == 255 (>200)
+2026-12-06T03:26:41.3353626Z   ok rpad8 == 39 (<80)
+2026-12-06T03:26:41.3353829Z   ok rpad5 == 2 (<20)
+2026-12-06T03:26:41.3354022Z   out 90 18 7F -> USB2
+2026-12-06T03:26:41.3354219Z   out 90 18 00 -> USB2
+2026-12-06T03:26:41.3354415Z   out 90 11 7F -> USB2
+2026-12-06T03:26:41.3354611Z   out 90 11 00 -> USB2
+2026-12-06T03:26:41.3354806Z   out 90 02 7F -> USB2
+2026-12-06T03:26:41.3355007Z   out 90 02 00 -> USB2
+2026-12-06T03:26:41.3355199Z   out 90 0B 7F -> USB2
+2026-12-06T03:26:41.3355397Z   out 90 0B 00 -> USB2
+2026-12-06T03:26:41.3355591Z   ok rpage == 2
+2026-12-06T03:26:41.3355782Z   ok out 90 36 7F -> USB2
+2026-12-06T03:26:41.3355989Z   ok out 90 45 7F -> USB2
+2026-12-06T03:26:41.3356190Z   ok rpage == 0
+2026-12-06T03:26:41.3356380Z   ok out 90 35 5F -> USB
+2026-12-06T03:26:41.3356584Z   out 90 36 7F -> USB2
+2026-12-06T03:26:41.3356778Z   out 90 36 00 -> USB2
+2026-12-06T03:26:41.3356972Z   out 90 45 7F -> USB2
+2026-12-06T03:26:41.3357178Z   out 90 45 00 -> USB2
+2026-12-06T03:26:41.3357376Z   out 90 35 5F -> USB
+2026-12-06T03:26:41.3357572Z   out 80 35 00 -> USB
+2026-12-06T03:26:41.3357896Z   ok rconn == 0
+2026-12-06T03:26:41.3358084Z   ok out 66 14 01 -> USB2
+2026-12-06T03:26:41.3358291Z   ok dawobj == 1701
+2026-12-06T03:26:41.3358481Z   ok daw == 1
+2026-12-06T03:26:41.3358663Z   ok dawuser == 2
+2026-12-06T03:26:41.3358850Z   ok reaper == 1
+2026-12-06T03:26:41.3359035Z   ok dawuser == 0
+2026-12-06T03:26:41.3359221Z   ok reaper == 0
+2026-12-06T03:26:41.3359411Z   out F0 00 00 -> USB2
+2026-12-06T03:26:41.3359734Z   out 66 14 01 -> USB2
+2026-12-06T03:26:41.3359936Z   out 58 59 5A -> USB2
+2026-12-06T03:26:41.3360131Z   out F7 00 00 -> USB2
+2026-12-06T03:26:41.3360448Z   out F0 00 00 -> USB2
+2026-12-06T03:26:41.3360652Z   out 66 14 01 -> USB2
+2026-12-06T03:26:41.3360847Z   out 58 59 5A -> USB2
+2026-12-06T03:26:41.3361039Z   out F7 00 00 -> USB2
+2026-12-06T03:26:41.3361235Z   ok out B0 15 5A -> USB
+2026-12-06T03:26:41.3361741Z host: 10132 ms simulated, 115 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3362352Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3363027Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3363444Z   ok trk == 2
+2026-12-06T03:26:41.3363678Z said!: CLICK off, COUNT off, QUANT 100, MODE overdub
+2026-12-06T03:26:41.3364001Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3364279Z   ok clicks == 0
+2026-12-06T03:26:41.3364492Z said!: STEP RECORD keys write steps
+2026-12-06T03:26:41.3364739Z   ok steprec == 1
+2026-12-06T03:26:41.3364945Z said!: COUNT-IN then recording
+2026-12-06T03:26:41.3365184Z said: Play, count-in
+2026-12-06T03:26:41.3365390Z   ok said "COUNT-IN"
+2026-12-06T03:26:41.3365595Z   ok steprec == 0
+2026-12-06T03:26:41.3365783Z   ok playing == 1
+2026-12-06T03:26:41.3365965Z   ok rec == 1
+2026-12-06T03:26:41.3366142Z   ok countin == 1
+2026-12-06T03:26:41.3366359Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3366630Z   ok countin == 1
+2026-12-06T03:26:41.3366812Z   ok countin == 0
+2026-12-06T03:26:41.3366996Z   ok clicks == 5
+2026-12-06T03:26:41.3367179Z said!: Stop
+2026-12-06T03:26:41.3367360Z   ok playing == 0
+2026-12-06T03:26:41.3367569Z   ok note 2 1 1 == 53
+2026-12-06T03:26:41.3367785Z   ok note 2 1 5 == 55
+2026-12-06T03:26:41.3367992Z   ok trk == 3
+2026-12-06T03:26:41.3368185Z said!: Play
+2026-12-06T03:26:41.3368396Z said!: RECORDING from the next bar
+2026-12-06T03:26:41.3368653Z   ok said "RECORDING"
+2026-12-06T03:26:41.3368863Z   ok recatbar == 1
+2026-12-06T03:26:41.3369061Z   ok rec == 0
+2026-12-06T03:26:41.3369284Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3369566Z   ok rec == 0
+2026-12-06T03:26:41.3369750Z   ok rec == 1
+2026-12-06T03:26:41.3369939Z   ok recatbar == 0
+2026-12-06T03:26:41.3370137Z   ok clicks == 3
+2026-12-06T03:26:41.3370338Z said!: Stop
+2026-12-06T03:26:41.3370526Z   ok note 3 1 1 == 57
+2026-12-06T03:26:41.3370732Z   ok note 3 1 5 == 62
+2026-12-06T03:26:41.3370939Z   ok note 3 1 7 == 0
+2026-12-06T03:26:41.3371147Z   ok note 3 1 16 == 0
+2026-12-06T03:26:41.3371542Z said!: Play
+2026-12-06T03:26:41.3371762Z said!: RECORDING from the next bar
+2026-12-06T03:26:41.3372019Z   ok recatbar == 2
+2026-12-06T03:26:41.3372249Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3372532Z   ok recatbar == 1
+2026-12-06T03:26:41.3372733Z   ok rec == 0
+2026-12-06T03:26:41.3372932Z said!: RECORD OFF
+2026-12-06T03:26:41.3373145Z   ok said "RECORD OFF"
+2026-12-06T03:26:41.3373358Z   ok recatbar == 0
+2026-12-06T03:26:41.3373555Z   ok clicks == 1
+2026-12-06T03:26:41.3373780Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3374055Z   ok rec == 0
+2026-12-06T03:26:41.3374246Z   ok clicks == 0
+2026-12-06T03:26:41.3374439Z said!: Stop
+2026-12-06T03:26:41.3374626Z   ok playing == 0
+2026-12-06T03:26:41.3374850Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3375122Z   ok clicks == 0
+2026-12-06T03:26:41.3375342Z said!: STEP RECORD keys write steps
+2026-12-06T03:26:41.3375753Z said!: COUNT-IN then recording
+2026-12-06T03:26:41.3375996Z said: Play, count-in
+2026-12-06T03:26:41.3376231Z said!: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0
+2026-12-06T03:26:41.3376506Z   ok clicks == 8
+2026-12-06T03:26:41.3376699Z said!: Stop
+2026-12-06T03:26:41.3376882Z   ok playing == 0
+2026-12-06T03:26:41.3377178Z host: 16988 ms simulated, 429 blits, render 0.4% of real time (host CPU)
+2026-12-06T03:26:41.3377905Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3378578Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3379020Z said!: RHYTHM dembow, 1 of 17
+2026-12-06T03:26:41.3379276Z said!: RHYTHM drum and bass, 1 of 17
+2026-12-06T03:26:41.3379541Z said!: RHYTHM electro, 1 of 17
+2026-12-06T03:26:41.3379785Z said!: RHYTHM one drop
+2026-12-06T03:26:41.3380000Z   ok said "one drop"
+2026-12-06T03:26:41.3380212Z   ok kmask1.1.9 == 1029
+2026-12-06T03:26:41.3380425Z said!: KIT dry
+2026-12-06T03:26:41.3380623Z said!: RHYTHM one drop
+2026-12-06T03:26:41.3380832Z   ok kmask1.1.9 == 133
+2026-12-06T03:26:41.3381049Z said!: RHYTHM cumbia, 1 of 17
+2026-12-06T03:26:41.3381280Z said!: KIT tight
+2026-12-06T03:26:41.3381717Z said!: RHYTHM shuffle
+2026-12-06T03:26:41.3381933Z   ok said "shuffle"
+2026-12-06T03:26:41.3382139Z   ok kmask1.1.1 == 5
+2026-12-06T03:26:41.3382348Z   ok kmask1.1.3 == 4
+2026-12-06T03:26:41.3382582Z said!: RHYTHM + KIT tight, action, 2 of 17
+2026-12-06T03:26:41.3382856Z said!: KIT tight
+2026-12-06T03:26:41.3383063Z said!: RHYTHM drum and bass
+2026-12-06T03:26:41.3383300Z   ok said "drum and bass"
+2026-12-06T03:26:41.3383527Z   ok kmask1.1.1 == 13
+2026-12-06T03:26:41.3383775Z   ok kvel1.1.1.4 == 0
+2026-12-06T03:26:41.3383984Z   ok kvel1.1.1.3 == 104
+2026-12-06T03:26:41.3384205Z   ok svel1.1.1 == 127
+2026-12-06T03:26:41.3384409Z   ok kvel1.1.1.1 == 104
+2026-12-06T03:26:41.3384716Z host: 4100 ms simulated, 110 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3385324Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3385997Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3386426Z   ok trk == 1
+2026-12-06T03:26:41.3386633Z said!: RHYTHM dembow, 1 of 17
+2026-12-06T03:26:41.3386874Z said!: RHYTHM dilla
+2026-12-06T03:26:41.3387078Z   ok said "dilla"
+2026-12-06T03:26:41.3387282Z   ok kmask1.1.1 == 5
+2026-12-06T03:26:41.3387488Z   ok kmask1.1.5 == 6
+2026-12-06T03:26:41.3387688Z   ok kmask1.1.8 == 5
+2026-12-06T03:26:41.3387885Z   ok kmask1.1.2 == 0
+2026-12-06T03:26:41.3388084Z   ok svel1.1.5 == 127
+2026-12-06T03:26:41.3388287Z   ok kvel1.1.5.3 == 104
+2026-12-06T03:26:41.3388495Z   ok kvel1.1.5.2 == 0
+2026-12-06T03:26:41.3388699Z   ok kvel1.1.1.3 == 0
+2026-12-06T03:26:41.3388900Z   ok nudge1.1.5 == 5
+2026-12-06T03:26:41.3389129Z   ok nudge1.1.8 == -3
+2026-12-06T03:26:41.3389349Z   loop 1: steps 1 to 16
+2026-12-06T03:26:41.3389565Z   ok loop from == 1
+2026-12-06T03:26:41.3389770Z   ok loop to == 16
+2026-12-06T03:26:41.3389969Z said!: KIT dusty
+2026-12-06T03:26:41.3390167Z said!: RHYTHM dilla
+2026-12-06T03:26:41.3390380Z   ok par1.d5.model == 10
+2026-12-06T03:26:41.3390612Z   ok par1.d8.model == 20
+2026-12-06T03:26:41.3390832Z   ok kmask1.1.1 == 5
+2026-12-06T03:26:41.3391062Z said!: RHYTHM four on the floor, 1 of 17
+2026-12-06T03:26:41.3391505Z said!: RHYTHM dembow
+2026-12-06T03:26:41.3391723Z   ok said "dembow"
+2026-12-06T03:26:41.3391923Z   ok kmask1.1.4 == 2
+2026-12-06T03:26:41.3392125Z   ok kmask1.1.7 == 6
+2026-12-06T03:26:41.3392333Z   ok kmask1.1.1 == 1
+2026-12-06T03:26:41.3392531Z   ok nudge1.1.5 == 0
+2026-12-06T03:26:41.3392742Z said!: RHYTHM d-beat, 1 of 17
+2026-12-06T03:26:41.3392981Z said!: RHYTHM d-beat
+2026-12-06T03:26:41.3393182Z   ok said "d-beat"
+2026-12-06T03:26:41.3393377Z   ok kmask1.1.1 == 5
+2026-12-06T03:26:41.3393580Z   ok kmask1.1.7 == 5
+2026-12-06T03:26:41.3393944Z   ok kmask1.1.5 == 6
+2026-12-06T03:26:41.3394148Z   ok kmask1.1.15 == 5
+2026-12-06T03:26:41.3394356Z   ok kmask1.1.3 == 4
+2026-12-06T03:26:41.3394558Z   ok kmask1.1.8 == 0
+2026-12-06T03:26:41.3394862Z host: 3060 ms simulated, 79 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3395632Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3396308Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3396730Z said!: SAVED
+2026-12-06T03:26:41.3396927Z   ok said "SAVED"
+2026-12-06T03:26:41.3397125Z   ok trigs2.1 == 2
+2026-12-06T03:26:41.3397323Z   ok note 2 1 1 == 48
+2026-12-06T03:26:41.3397528Z   ok trigs6.1 == 1
+2026-12-06T03:26:41.3397721Z said!: Tempo 124
+2026-12-06T03:26:41.3397919Z   ok trigs2.1 == 2
+2026-12-06T03:26:41.3398116Z   ok trigs3.1 == 1
+2026-12-06T03:26:41.3398308Z   ok tempo == 124
+2026-12-06T03:26:41.3398598Z host: 5844 ms simulated, 68 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3399192Z said!: Steps, page 1 of 2. T1 kit, P1, S1: PATTERN 1, LENGTH 16, SCALE 1, GROOVE 0. stopped, tempo 120, scene 1. steps on: none.
+2026-12-06T03:26:41.3399855Z said: PADS: steps. PLAY: play. hold a button: help. SELECT: page. ALGO: track. PRESETS: sound.
+2026-12-06T03:26:41.3400276Z   ok mute == 0
+2026-12-06T03:26:41.3400471Z said!: MUTED T3
+2026-12-06T03:26:41.3400661Z   ok mute == 4
+2026-12-06T03:26:41.3400851Z   ok said "MUTED"
+2026-12-06T03:26:41.3401046Z said!: UNMUTED T3
+2026-12-06T03:26:41.3401245Z   ok mute == 0
+2026-12-06T03:26:41.3401615Z said!: SOLO T2
+2026-12-06T03:26:41.3401809Z   ok mute == 253
+2026-12-06T03:26:41.3402002Z   ok said "SOLO"
+2026-12-06T03:26:41.3402194Z said!: SOLO T3
+2026-12-06T03:26:41.3402381Z   ok mute == 249
+2026-12-06T03:26:41.3402569Z   ok mute == 253
+2026-12-06T03:26:41.3402757Z   ok mute == 0
+2026-12-06T03:26:41.3402943Z said!: MUTED T5
+2026-12-06T03:26:41.3403139Z   ok mute == 16
+2026-12-06T03:26:41.3403329Z said!: SOLO T2
+2026-12-06T03:26:41.3403528Z   ok mute == 253
+2026-12-06T03:26:41.3403721Z   ok mute == 16
+2026-12-06T03:26:41.3403910Z said!: UNMUTED T5
+2026-12-06T03:26:41.3404104Z said!: MUTED T4
+2026-12-06T03:26:41.3404290Z said!: SOLO T4
+2026-12-06T03:26:41.3404478Z   ok mute == 247
+2026-12-06T03:26:41.3404670Z   ok said "SOLO"
+2026-12-06T03:26:41.3404868Z   ok mute == 247
+2026-12-06T03:26:41.3405064Z said!: SOLO OFF
+2026-12-06T03:26:41.3405255Z   ok mute == 0
+2026-12-06T03:26:41.3405446Z   ok said "SOLO OFF"
+2026-12-06T03:26:41.3405747Z host: 6252 ms simulated, 34 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3406109Z   ok par1.engine == 8
+2026-12-06T03:26:41.3406329Z   ok par2.engine == 12
+2026-12-06T03:26:41.3406547Z   ok par3.engine == 11
+2026-12-06T03:26:41.3406758Z   ok par4.engine == 10
+2026-12-06T03:26:41.3406968Z   ok par5.engine == 13
+2026-12-06T03:26:41.3407181Z   ok par6.engine == 6
+2026-12-06T03:26:41.3407389Z   ok par2.vmode == 1
+2026-12-06T03:26:41.3407594Z   ok trk == 2
+2026-12-06T03:26:41.3407797Z   ok peak -26.9 dBFS (min -36)
+2026-12-06T03:26:41.3408047Z   ok peak -26.9 dBFS (max -0.5)
+2026-12-06T03:26:41.3408278Z   ok trk == 3
+2026-12-06T03:26:41.3408467Z   ok par3.x3 == 1
+2026-12-06T03:26:41.3408659Z   ok voices == 3
+2026-12-06T03:26:41.3408862Z   ok peak -24.2 dBFS (min -30)
+2026-12-06T03:26:41.3409101Z   ok peak -24.2 dBFS (max -0.5)
+2026-12-06T03:26:41.3409335Z   ok page "Engine"
+2026-12-06T03:26:41.3409534Z   ok page "Sub"
+2026-12-06T03:26:41.3409721Z   ok trk == 2
+2026-12-06T03:26:41.3409908Z   ok page "Engine"
+2026-12-06T03:26:41.3410102Z   ok trk == 5
+2026-12-06T03:26:41.3410286Z   ok page "Engine"
+2026-12-06T03:26:41.3410478Z   ok voices == 4
+2026-12-06T03:26:41.3410679Z   ok peak -20.0 dBFS (min -36)
+2026-12-06T03:26:41.3410922Z   ok peak -20.0 dBFS (max -0.5)
+2026-12-06T03:26:41.3411149Z   ok voices == 0
+2026-12-06T03:26:41.3411507Z   ok par5.e1 == 3
+2026-12-06T03:26:41.3411873Z host: 7592 ms simulated, 176 blits, render 0.5% of real time (host CPU)
+2026-12-06T03:26:41.3412373Z   ok clock == 2
+2026-12-06T03:26:41.3412565Z   ok playing == 0
+2026-12-06T03:26:41.3412758Z   ok playing == 1
+2026-12-06T03:26:41.3412948Z   ok step == 5
+2026-12-06T03:26:41.3413133Z   ok bar16 == 5
+2026-12-06T03:26:41.3413320Z   ok step == 6
+2026-12-06T03:26:41.3413508Z   ok playing == 0
+2026-12-06T03:26:41.3413714Z   ok step == 4
+2026-12-06T03:26:41.3414012Z   ok bar16 == 4
+2026-12-06T03:26:41.3414203Z   ok step == 5
+2026-12-06T03:26:41.3414388Z   ok step == 0
+2026-12-06T03:26:41.3414576Z   ok bar16 == 0
+2026-12-06T03:26:41.3414769Z   ok step == 1
+2026-12-06T03:26:41.3415048Z host: 534 ms simulated, 25 blits, render 0.3% of real time (host CPU)
+2026-12-06T03:26:41.3415548Z smk_daw: the DEFAULT map: every entry valid for its control                               ok
+2026-12-06T03:26:41.3416197Z smk_daw: DEFAULT CCs: none with a fixed meaning (bank, data entry, RPN, volume, pan, pedals, mode), each once ok
+2026-12-06T03:26:41.3416813Z smk_daw: knobs K1..K8 CC 70..77, bank B CC 102..109                                       ok
+2026-12-06T03:26:41.3417313Z smk_daw: faders CC 20..23, bank B CC 24..27                                               ok
+2026-12-06T03:26:41.3417812Z smk_daw: PAD 9 (bottom left): note 36 (C2) on channel 10                                  ok
+2026-12-06T03:26:41.3418326Z smk_daw: the bottom row 36..43, the top row 44..51 (PAD 1 = 44)                           ok
+2026-12-06T03:26:41.3418830Z smk_daw: pad bank B: 16 notes higher (52..67)                                             ok
+2026-12-06T03:26:41.3419330Z smk_daw: SEQ PLAY CC 115, SEQ REC CC 117, < CC 110, BT CC 88                              ok
+2026-12-06T03:26:41.3419840Z smk_daw: pitch wheel: pitch bend; mod wheel: CC 1                                         ok
+2026-12-06T03:26:41.3420378Z smk_daw: channel: MAIN (the menu's CHANNEL) for all but the pads (10)                     ok
+2026-12-06T03:26:41.3420922Z smk_daw: NOTE: pads and buttons, not knobs or faders                                      ok
+2026-12-06T03:26:41.3421569Z smk_daw: MMC: buttons only                                                                ok
+2026-12-06T03:26:41.3422042Z smk_daw: MMC command 0: refused                                                           ok
+2026-12-06T03:26:41.3422536Z smk_daw: PITCH BEND: the pitch wheel only                                                 ok
+2026-12-06T03:26:41.3423041Z smk_daw: a number past 127: refused                                                       ok
+2026-12-06T03:26:41.3423529Z smk_daw: a channel past 16: refused                                                       ok
+2026-12-06T03:26:41.3424028Z smk_daw: a pad's types round: OFF CC TOGGLE NOTE                                          ok
+2026-12-06T03:26:41.3424534Z smk_daw: a knob: CC <-> OFF, both ways                                                    ok
+2026-12-06T03:26:41.3425004Z smk_daw: a button to MMC: PLAY                                                            ok
+2026-12-06T03:26:41.3425489Z smk_daw: back to CC: the default number                                                   ok
+2026-12-06T03:26:41.3425969Z smk_daw: K3 at 99: B2 48 63 (CC 72 on channel 3 = MAIN)                                   ok
+2026-12-06T03:26:41.3426461Z smk_daw: a fixed channel 16, a value clamped to 127                                       ok
+2026-12-06T03:26:41.3426969Z smk_daw: PAD 9 hit at 100: 99 24 64 (note on, channel 10)                                 ok
+2026-12-06T03:26:41.3427441Z smk_daw: PAD 9 let go: 89 24 00 (note off)                                                ok
+2026-12-06T03:26:41.3427922Z smk_daw: pitch wheel at rest: E2 00 40                                                    ok
+2026-12-06T03:26:41.3428404Z smk_daw: full up E2 7F 7F, full down E2 00 00                                             ok
+2026-12-06T03:26:41.3428897Z smk_daw: MMC PLAY: F0 7F 7F 06 02 F7 in two packets (CIN 4, 7)                            ok
+2026-12-06T03:26:41.3429360Z smk_daw: OFF: nothing                                                                     ok
+2026-12-06T03:26:41.3429967Z smk_daw: ABSOLUTE: 0..127, stops at the ends                                              ok
+2026-12-06T03:26:41.3430484Z smk_daw: RELATIVE: 64 + detents (1..127), the value untouched                             ok
+2026-12-06T03:26:41.3430994Z smk_daw: a toggle: on at the first press                                                  ok
+2026-12-06T03:26:41.3431729Z smk_daw: a second press 100 ms later (a wobbling pad): nothing                            ok
+2026-12-06T03:26:41.3432228Z smk_daw: 180 ms later: off                                                                ok
+2026-12-06T03:26:41.3432658Z smk_daw: at ms 0 too                                                                      ok
+2026-12-06T03:26:41.3433107Z smk_daw: a value never sent: due                                                          ok
+2026-12-06T03:26:41.3433599Z smk_daw: a new value, nothing sent yet: due                                               ok
+2026-12-06T03:26:41.3434114Z smk_daw: the next one waits DAW_RATE_MS (8 ms)                                            ok
+2026-12-06T03:26:41.3434602Z smk_daw: unchanged: never                                                                 ok
+2026-12-06T03:26:41.3435116Z smk_daw: RELATIVE: no detents, nothing (whatever the value)                               ok
+2026-12-06T03:26:41.3435639Z smk_daw: RELATIVE: detents to send                                                        ok
+2026-12-06T03:26:41.3436146Z smk_daw: the USER map starts as the DEFAULT                                               ok
+2026-12-06T03:26:41.3436640Z smk_daw: two entries changed                                                              ok
+2026-12-06T03:26:41.3437150Z smk_daw: the object: the same bytes each time (padding too), small                        ok
+2026-12-06T03:26:41.3437695Z smk_daw: round trip: MODE, CHANNEL, LOCAL, CC MAP, KNOBS, the USER map                    ok
+2026-12-06T03:26:41.3438240Z smk_daw: an entry out of range: its default (the others kept)                             ok
+2026-12-06T03:26:41.3438779Z smk_daw: an older map (60 entries): the rest the defaults                                 ok
+2026-12-06T03:26:41.3439304Z smk_daw: cut short: what is there, the rest the defaults                                  ok
+2026-12-06T03:26:41.3439839Z smk_daw: a bad magic (another format): not taken, nothing changes                         ok
+2026-12-06T03:26:41.3440338Z smk_daw: too short: not taken                                                             ok
+2026-12-06T03:26:41.3440804Z smk_daw: a channel out of range: 1                                                        ok
+2026-12-06T03:26:41.3441469Z smk_daw: PEDAL and its learned heel and toe: round trip                                   ok
+2026-12-06T03:26:41.3442017Z smk_daw: an object from before PEDAL: OFF, nothing learned                                ok
+2026-12-06T03:26:41.3442521Z smk_daw: PEDAL out of range: OFF                                                          ok
+2026-12-06T03:26:41.3443014Z smk_daw: KEY VELOCITY: round trip                                                         ok
+2026-12-06T03:26:41.3443513Z smk_daw: older data (rsv 0): NORMAL, the touch four                                       ok
+2026-12-06T03:26:41.3443996Z smk_daw: out of range: NORMAL                                                             ok
+2026-12-06T03:26:41.3444518Z smk_daw: NORMAL: the velocity read x 1.6 (80, the hardest on Cam's unit, 127), a let-go 0 ok
+2026-12-06T03:26:41.3445039Z smk_daw: HEAVY: the velocity as read                                                      ok
+2026-12-06T03:26:41.3445506Z smk_daw: LIGHTEST: x 2.4                                                                  ok
+2026-12-06T03:26:41.3445996Z smk_daw: FIXED 100: every press 100, a let-go stays 0                                     ok
+2026-12-06T03:26:41.3446475Z smk_daw: FIXED 127                                                                        ok
+2026-12-06T03:26:41.3447090Z smk_daw: the touches rise, HEAVY the earlier builds' reading                              ok
+2026-12-06T03:26:41.3447600Z smk_daw: the gains rise, HEAVY none                                                       ok
+2026-12-06T03:26:41.3448117Z smk_daw: names for the screen (K3, PAD 12, FADER 2, SEQ PLAY, PITCH WHEEL), their banks   ok
+2026-12-06T03:26:41.3448521Z smk_daw: ok
+2026-12-06T03:26:41.3448984Z smk_mcu: a button: note-on 127 pressed, note-on 0 let go (REAPER reads 0x90 only)             ok
+2026-12-06T03:26:41.3449563Z smk_mcu: a fader: pitch bend on its strip's channel, 14 bits, capped                          ok
+2026-12-06T03:26:41.3450114Z smk_mcu: fader 0..127 -> 0..16383, the top the top                                            ok
+2026-12-06T03:26:41.3450656Z smk_mcu: a V-pot: CC 16 + k, 1..15 clockwise, 0x40 + n anticlockwise                          ok
+2026-12-06T03:26:41.3451185Z smk_mcu: the jog: CC 60, at most 15 detents a message                                         ok
+2026-12-06T03:26:41.3451843Z smk_mcu: the query: F0 00 00 66 14 01 58 59 5A F7 (REAPER's OnMCUReset matches its 9 bytes)   ok
+2026-12-06T03:26:41.3452386Z smk_mcu: at rest: not connected, no fader known, LCD blank                                    ok
+2026-12-06T03:26:41.3452944Z smk_mcu: lights: 127 on, 1 blink (REAPER's solo), the rest off                                ok
+2026-12-06T03:26:41.3453473Z smk_mcu: off: velocity 0, or a note-off                                                       ok
+2026-12-06T03:26:41.3453999Z smk_mcu: connected: something within 3 s                                                      ok
+2026-12-06T03:26:41.3454524Z smk_mcu: rings: CC 48..55 (REAPER: 1 + pan x 11 / 128: 6 the centre)                          ok
+2026-12-06T03:26:41.3455067Z smk_mcu: faders' positions: pitch bend channel 1..9                                           ok
+2026-12-06T03:26:41.3455633Z smk_mcu: meters: high nibble the strip, low the level; 14 the clip light                      ok
+2026-12-06T03:26:41.3456206Z smk_mcu: 15 clears the clip light; a lower level waits for the fall                           ok
+2026-12-06T03:26:41.3456736Z smk_mcu: the fall: not before 100 ms                                                          ok
+2026-12-06T03:26:41.3457222Z smk_mcu: then a step every 100 ms                                                             ok
+2026-12-06T03:26:41.3457743Z smk_mcu: the bank: CC 75 the left digit, CC 74 the right (REAPER: 09)                         ok
+2026-12-06T03:26:41.3458283Z smk_mcu: the LCD: the splash, 112 characters from 0                                           ok
+2026-12-06T03:26:41.3458832Z smk_mcu: a strip's name: its six characters, trimmed (Kick)                                   ok
+2026-12-06T03:26:41.3459382Z smk_mcu: an unnamed track: REAPER's number, trimmed (03)                                      ok
+2026-12-06T03:26:41.3459915Z smk_mcu: a long name: six characters (Vox le)                                                 ok
+2026-12-06T03:26:41.3460445Z smk_mcu: a blank strip (no track there): no name                                              ok
+2026-12-06T03:26:41.3460986Z smk_mcu: SysEx for the meter modes, or an extender's LCD (0x15): left alone                   ok
+2026-12-06T03:26:41.3461654Z smk_mcu: a SysEx cut by a status byte: what came stays, the rest dropped                      ok
+2026-12-06T03:26:41.3462230Z smk_mcu: beats: bars.beats.ticks (REAPER's 3 2 - 3 groups) -> 12.3.05                         ok
+2026-12-06T03:26:41.3462755Z smk_mcu: beats at the start: 1.1.00                                                           ok
+2026-12-06T03:26:41.3463254Z smk_mcu: time: minutes, seconds, ms -> 01:12.345                                              ok
+2026-12-06T03:26:41.3463736Z smk_mcu: an hour on: 1:02:03.004                                                              ok
+2026-12-06T03:26:41.3464194Z smk_mcu: nothing yet: no time                                                                 ok
+2026-12-06T03:26:41.3464704Z smk_mcu: 200,000 packets of noise: the state stays in bounds                                  ok
+2026-12-06T03:26:41.3465246Z smk_mcu: ok
+2026-12-06T03:26:41.3465585Z factory firmware: the update's check step only (its reads served, no write)          ok
+2026-12-06T03:26:41.3466125Z the UBOOT key went to LOOM-8's loader, and only to it                                ok
+2026-12-06T03:26:41.3466744Z one backup file kept, the two reads folded into it                                   ok
+2026-12-06T03:26:41.3467229Z the backup is the flash read                                                         ok
+2026-12-06T03:26:41.3467707Z its SHA-256 written beside it, with the flash ID                                     ok
+2026-12-06T03:26:41.3468212Z says it is done, and to switch the keyboard off and on                               ok
+2026-12-06T03:26:41.3468719Z LOOM-8 running: the key straight to it, no update step                               ok
+2026-12-06T03:26:41.3469259Z already in LOOM-8's update mode: the key to the loader                               ok
+2026-12-06T03:26:41.3469797Z the disk search: the WL82 UBOOT disk, by an inquiry only                             ok
+2026-12-06T03:26:41.3470319Z no UBOOT disk, one refused: noted (run as administrator)                             ok
+2026-12-06T03:26:41.3470846Z a UBOOT disk already: nothing over MIDI, two reads                                   ok
+2026-12-06T03:26:41.3471484Z refused, nothing sent: an SMK-37 Elite with the Pro package                          ok
+2026-12-06T03:26:41.3472008Z refused, nothing sent: an FM-1 with the SMK package                                  ok
+2026-12-06T03:26:41.3472523Z M-VAVE's own update mode: refused, nothing sent                                      ok
+2026-12-06T03:26:41.3473012Z answered no: nothing sent                                                            ok
+2026-12-06T03:26:41.3473503Z another loader after the check step: no key, stops                                   ok
+2026-12-06T03:26:41.3474015Z the key not taken (still on MIDI): stops, no reads                                   ok
+2026-12-06T03:26:41.3474522Z not an administrator: stops before MIDI                                              ok
+2026-12-06T03:26:41.3475021Z an FM-1 package: stops before MIDI                                                   ok
+2026-12-06T03:26:41.3475515Z no jl-uboot-tool: stops before MIDI                                                  ok
+2026-12-06T03:26:41.3476028Z two reads that differ: no backup, both left to see                                   ok
+2026-12-06T03:26:41.3476546Z no calibration mark at 0xC1224: no backup                                            ok
+2026-12-06T03:26:41.3477057Z a read that wrote nothing: no backup                                                 ok
+2026-12-06T03:26:41.3477529Z --check: two good copies                                                             ok
+2026-12-06T03:26:41.3477992Z --check: one short copy                                                              ok
+2026-12-06T03:26:41.3478491Z jl-uboot-tool asked for one thing: read 0 0x100000, the WL82, that disk              ok
+2026-12-06T03:26:41.3479014Z its flash ID taken from what it printed                                              ok
+2026-12-06T03:26:41.3479518Z the tool holds no erase or write command for the keyboard                            ok
+2026-12-06T03:26:41.3479925Z smk37 backup tests passed
+2026-12-06T03:26:41.3480192Z error: cancelled: nothing was written
+2026-12-06T03:26:41.3480813Z error: the keyboard's boot head differs from the backup's (at 0x1000): this tool never writes it, so it writes nothing. Keep both files and ask for help
+2026-12-06T03:26:41.3481915Z error: the keyboard's calibration differs from the backup's: the backup is another keyboard's (or another time's). Nothing is written. Use this keyboard's own backup
+2026-12-06T03:26:41.3482815Z error: /tmp/tmpzqlecefz/smk37-backup-test.bin is not a good backup: no calibration mark at 0xc1224 ("trimdat")
+2026-12-06T03:26:41.3483492Z error: /tmp/tmpqhrr61h3/b.bin does not match b.sha256.txt: the file has changed since the backup
+2026-12-06T03:26:41.3484375Z error: the keyboard answers as SMK-37 Pro_016: it works, so use fm1_install.py (the stock package, or LOOM-8's) instead of this
+2026-12-06T03:26:41.3485000Z error: the UBOOT disk did not appear. Ask for help before trying more
+2026-12-06T03:26:41.3485705Z error: /tmp/tmpq4v5szzi/SMK-37-Pro_016.fwsc's boot head is not the keyboard's (the backup's): nothing is written
+2026-12-06T03:26:41.3486437Z error: /tmp/tmpxu7nx_tn/FM-1_016.fwsc is 'FM-1_016': --stock takes M-VAVE's own SMK-37 firmware (SMK-37 Pro_016.fwsc)
+2026-12-06T03:26:41.3487114Z error: /tmp/tmpnlozu0rv/SMK-37-Pro_016.fwsc: no SMK-37 flash image in it (589824 bytes, not 643072)
+2026-12-06T03:26:41.3487698Z the flash the same as the backup: nothing written                                    ok
+2026-12-06T03:26:41.3487913Z check: 9 sectors listed, nothing written                                             ok
+2026-12-06T03:26:41.3488065Z   as two ranges                                                                      ok
+2026-12-06T03:26:41.3488272Z --write: the flash equals the backup                                                 ok
+2026-12-06T03:26:41.3488468Z   only the differing ranges written                                                  ok
+2026-12-06T03:26:41.3488651Z   the boot head never written                                                        ok
+2026-12-06T03:26:41.3488858Z   one read, then one run: the writes and the read back                               ok
+2026-12-06T03:26:41.3489065Z --write without yes, answered no: nothing written                                    ok
+2026-12-06T03:26:41.3489289Z a sector that missed the first time: written again, then equal                       ok
+2026-12-06T03:26:41.3489497Z the boot head differs: refused, nothing written                                      ok
+2026-12-06T03:26:41.3489726Z another keyboard's calibration: refused, nothing written                             ok
+2026-12-06T03:26:41.3489953Z calibration erased on the keyboard: put back from the backup                         ok
+2026-12-06T03:26:41.3490165Z a backup without the calibration mark: refused                                       ok
+2026-12-06T03:26:41.3490378Z a backup that does not match its .sha256.txt: refused                                ok
+2026-12-06T03:26:41.3490596Z LOOM-8 answering: told to restart into UBOOT, then restored                          ok
+2026-12-06T03:26:41.3490828Z the factory firmware answering: nothing sent, fm1_install.py instead                 ok
+2026-12-06T03:26:41.3491032Z no disk appearing: stops, nothing written                                            ok
+2026-12-06T03:26:41.3491260Z --stock: the factory firmware, the update area blank, the store as backed up         ok
+2026-12-06T03:26:41.3491546Z   the boot head never written                                                        ok
+2026-12-06T03:26:41.3491719Z   the calibration kept                                                               ok
+2026-12-06T03:26:41.3491936Z --stock without --write: nothing written                                             ok
+2026-12-06T03:26:41.3492143Z --stock with another boot head: refused, nothing written                             ok
+2026-12-06T03:26:41.3492356Z --stock with the FM-1's firmware: refused, nothing written                           ok
+2026-12-06T03:26:41.3492569Z --stock with a flash image of another size: refused                                  ok
+2026-12-06T03:26:41.3492787Z --stock with another version: its firmware put back, said so                         ok
+2026-12-06T03:26:41.3492891Z smk37 rescue tests passed
+2026-12-06T03:26:41.3524499Z ##[group]Run shopt -s nullglob
+2026-12-06T03:26:41.3524730Z [36;1mshopt -s nullglob[0m
+2026-12-06T03:26:41.3524937Z [36;1mfiles=($PACKAGES)[0m
+2026-12-06T03:26:41.3525280Z [36;1m[ ${#files[@]} -gt 0 ] || { echo "no package matches: $PACKAGES"; exit 1; }[0m
+2026-12-06T03:26:41.3541457Z [36;1msha256sum "${files[@]}" | tee SHA256SUMS[0m
+2026-12-06T03:26:41.3584027Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-06T03:26:41.3584118Z env:
+2026-12-06T03:26:41.3584288Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3584498Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:41.3584652Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3584816Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3584958Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3585168Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:41.3585291Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:41.3585397Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:41.3585486Z   PACKAGES: build/loom8/*
+2026-12-06T03:26:41.3585578Z ##[endgroup]
+2026-12-06T03:26:41.3674933Z b73fd91bb60e692ecb857057ae102780fe665ff9c5a87393d8ed3b637baaa9cd  build/loom8/START-HERE.txt
+2026-12-06T03:26:41.3675456Z 2af2441fa3db0540112d91efa41b5306bb410aa01e34790934c468f72ba7efa6  build/loom8/fm1_install.py
+2026-12-06T03:26:41.3682647Z 287e1ae023ebf481079749f473ef82457c480bf1d1ceff201e3b6a3f2030205b  build/loom8/fm1_remote.py
+2026-12-06T03:26:41.3682947Z 65f56d831f3e3f5f3851ec61ca4a26707b9f469374ce7431cfb5a853bec2eca3  build/loom8/fm1ports.py
+2026-12-06T03:26:41.3683223Z 7f03f597cd8761050fa8252607240e46c7aad52249f58b1791d683d4a3389dfe  build/loom8/smk37_backup.py
+2026-12-06T03:26:41.3683506Z 62894a132e140b37c7d2b8a25b9f8ca13dae58b2f4b9c1057f09c2182f8a8513  build/loom8/smk37_rescue.py
+2026-12-06T03:26:41.3683837Z 58a7793736f11e6e42382c0b38e1ce978dcd41c33a05ee8b013751181b7ef2a9  build/loom8/spider-smk37-elite.fwsc
+2026-12-06T03:26:41.3685716Z ddfb3235367cd7b0960d65d463487ea10390486a79076ae222fbabad74db4073  build/loom8/spider-smk37-mke.fwsc
+2026-12-06T03:26:41.3690584Z 19b4aa2b165c3b1699b6ddc5d40e9d4e58ec06dbda9bd3ac237e3ecb6b1ae31e  build/loom8/spider-smk37.fwsc
+2026-12-06T03:26:41.3805475Z ##[group]Run actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+2026-12-06T03:26:41.3805591Z with:
+2026-12-06T03:26:41.3805705Z   subject-path: build/loom8/*
+2026-12-06T03:26:41.3805807Z   push-to-registry: false
+2026-12-06T03:26:41.3805896Z   show-summary: true
+2026-12-06T03:26:41.3808363Z   github-token: ***
+2026-12-06T03:26:41.3808442Z env:
+2026-12-06T03:26:41.3808613Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3808802Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:41.3808950Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3809093Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3809243Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3809402Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:41.3809520Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:41.3809670Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:41.3809756Z ##[endgroup]
+2026-12-06T03:26:41.3873473Z ##[start-action display=Run actions/attest-build-provenance/predicate@1176ef556905f349f669722abf30bce1a6e16e01;id=__actions_attest-build-provenance.generate-build-provenance-predicate]
+2026-12-06T03:26:41.3908336Z ##[group]Run actions/attest-build-provenance/predicate@1176ef556905f349f669722abf30bce1a6e16e01
+2026-12-06T03:26:41.3908418Z env:
+2026-12-06T03:26:41.3908581Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3908766Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:41.3908911Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3909069Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3909209Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:41.3909380Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:41.3909690Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:41.3909796Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:41.3909873Z ##[endgroup]
+2026-12-06T03:26:42.4809149Z ##[end-action id=__actions_attest-build-provenance.generate-build-provenance-predicate;outcome=success;conclusion=success;duration_ms=1093]
+2026-12-06T03:26:42.4812915Z ##[start-action display=Run actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc;id=__actions_attest-build-provenance.attest]
+2026-12-06T03:26:42.4851067Z ##[group]Run actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc
+2026-12-06T03:26:42.4851739Z with:
+2026-12-06T03:26:42.4851952Z   subject-path: build/loom8/*
+2026-12-06T03:26:42.4852266Z   predicate-type: https://slsa.dev/provenance/v1
+2026-12-06T03:26:42.4855083Z   predicate: {"buildDefinition":{"buildType":"https://actions.github.io/buildtypes/workflow/v1","externalParameters":{"workflow":{"ref":"refs/heads/spider2","repository":"https://github.com/durutti320/fm1-loom","path":".github/workflows/loom8-smk37.yml"}},"internalParameters":{"github":{"event_name":"push","repository_id":"1428932500","repository_owner_id":"292760006","runner_environment":"github-hosted"}},"resolvedDependencies":[{"uri":"git+https://github.com/durutti320/fm1-loom@refs/heads/spider2","digest":{"gitCommit":"acd86a6a218246d877531b4ad7c159da8e434d2e"}}]},"runDetails":{"builder":{"id":"https://github.com/zvenson/fm1-build/.github/workflows/build.yml@refs/tags/v1"},"metadata":{"invocationId":"https://github.com/durutti320/fm1-loom/actions/runs/47603080596/attempts/1"}}}
+2026-12-06T03:26:42.4857820Z   push-to-registry: false
+2026-12-06T03:26:42.4858058Z   show-summary: true
+2026-12-06T03:26:42.4860804Z   github-token: ***
+2026-12-06T03:26:42.4861026Z env:
+2026-12-06T03:26:42.4861295Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:42.4861966Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:42.4862630Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:42.4863044Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:42.4863436Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:42.4863824Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:42.4864197Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:42.4864505Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:42.4864775Z ##[endgroup]
+2026-12-06T03:26:44.4609817Z Attestation created for 9 subjects
+2026-12-06T03:26:44.4611930Z ##[group][36mAttestation signed using certificate from Public Good Sigstore instance[39m
+2026-12-06T03:26:44.4612744Z -----BEGIN CERTIFICATE-----
+2026-12-06T03:26:44.4613328Z MIIG+DCCBn+gAwIBAgIURGS7Ak68hbA8eoB5T644/WW1nMMwCgYIKoZIzj0EAwMw
+2026-12-06T03:26:44.4614275Z NzEVMBMGA1UEChMMc2lnc3RvcmUuZGV2MR4wHAYDVQQDExVzaWdzdG9yZS1pbnRl
+2026-12-06T03:26:44.4615237Z cm1lZGlhdGUwHhcNMjYxMjA2MDMyNjQzWhcNMjYxMjA2MDMzNjQzWjAAMFkwEwYH
+2026-12-06T03:26:44.4616300Z KoZIzj0CAQYIKoZIzj0DAQcDQgAEfLKuNfnYbWdzLmgxQ1WCKAlCETi4bFQHIB3b
+2026-12-06T03:26:44.4617235Z HzJtsNo4DGQVHP8/H5Um82eUR6FPBPREDUxe9idjI1/cJsLwoKOCBZ4wggWaMA4G
+2026-12-06T03:26:44.4618157Z A1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzAfBgNVHSMEGDAWgBTf
+2026-12-06T03:26:44.4619125Z 0+nPViQRlvmo2OkoVaLGLhhkPzBbBgNVHREBAf8EUTBPhk1odHRwczovL2dpdGh1
+2026-12-06T03:26:44.4620113Z Yi5jb20venZlbnNvbi9mbTEtYnVpbGQvLmdpdGh1Yi93b3JrZmxvd3MvYnVpbGQu
+2026-12-06T03:26:44.4621061Z eW1sQHJlZnMvdGFncy92MTA5BgorBgEEAYO/MAEBBCtodHRwczovL3Rva2VuLmFj
+2026-12-06T03:26:44.4622215Z dGlvbnMuZ2l0aHVidXNlcmNvbnRlbnQuY29tMBIGCisGAQQBg78wAQIEBHB1c2gw
+2026-12-06T03:26:44.4623198Z NgYKKwYBBAGDvzABAwQoYWNkODZhNmEyMTgyNDZkODc3NTMxYjRhZDdjMTU5ZGE4
+2026-12-06T03:26:44.4624166Z ZTQzNGQyZTAkBgorBgEEAYO/MAEEBBZMT09NLTggU01LLTM3IGZpcm13YXJlMCEG
+2026-12-06T03:26:44.4625110Z CisGAQQBg78wAQUEE2R1cnV0dGkzMjAvZm0xLWxvb20wIAYKKwYBBAGDvzABBgQS
+2026-12-06T03:26:44.4626088Z cmVmcy9oZWFkcy9zcGlkZXIyMDsGCisGAQQBg78wAQgELQwraHR0cHM6Ly90b2tl
+2026-12-06T03:26:44.4627404Z bi5hY3Rpb25zLmdpdGh1YnVzZXJjb250ZW50LmNvbTBdBgorBgEEAYO/MAEJBE8M
+2026-12-06T03:26:44.4628376Z TWh0dHBzOi8vZ2l0aHViLmNvbS96dmVuc29uL2ZtMS1idWlsZC8uZ2l0aHViL3dv
+2026-12-06T03:26:44.4629341Z cmtmbG93cy9idWlsZC55bWxAcmVmcy90YWdzL3YxMDgGCisGAQQBg78wAQoEKgwo
+2026-12-06T03:26:44.4630317Z NWJhOGMzNTliMTc0NGNjNTNjNDUzMGIxNWVmZjUyZDBkNWMxMjU1YjAdBgorBgEE
+2026-12-06T03:26:44.4631191Z AYO/MAELBA8MDWdpdGh1Yi1ob3N0ZWQwNgYKKwYBBAGDvzABDAQoDCZodHRwczov
+2026-12-06T03:26:44.4632324Z L2dpdGh1Yi5jb20vZHVydXR0aTMyMC9mbTEtbG9vbTA4BgorBgEEAYO/MAENBCoM
+2026-12-06T03:26:44.4633134Z KGFjZDg2YTZhMjE4MjQ2ZDg3NzUzMWI0YWQ3YzE1OWRhOGU0MzRkMmUwIgYKKwYB
+2026-12-06T03:26:44.4633957Z BAGDvzABDgQUDBJyZWZzL2hlYWRzL3NwaWRlcjIwGgYKKwYBBAGDvzABDwQMDAox
+2026-12-06T03:26:44.4634792Z NDI4OTMyNTAwMC0GCisGAQQBg78wARAEHwwdaHR0cHM6Ly9naXRodWIuY29tL2R1
+2026-12-06T03:26:44.4635594Z cnV0dGkzMjAwGQYKKwYBBAGDvzABEQQLDAkyOTI3NjAwMDYwawYKKwYBBAGDvzAB
+2026-12-06T03:26:44.4636481Z EgRdDFtodHRwczovL2dpdGh1Yi5jb20vZHVydXR0aTMyMC9mbTEtbG9vbS8uZ2l0
+2026-12-06T03:26:44.4637410Z aHViL3dvcmtmbG93cy9sb29tOC1zbWszNy55bWxAcmVmcy9oZWFkcy9zcGlkZXIy
+2026-12-06T03:26:44.4638277Z MDgGCisGAQQBg78wARMEKgwoYWNkODZhNmEyMTgyNDZkODc3NTMxYjRhZDdjMTU5
+2026-12-06T03:26:44.4639223Z ZGE4ZTQzNGQyZTAUBgorBgEEAYO/MAEUBAYMBHB1c2gwWgYKKwYBBAGDvzABFQRM
+2026-12-06T03:26:44.4640132Z DEpodHRwczovL2dpdGh1Yi5jb20vZHVydXR0aTMyMC9mbTEtbG9vbS9hY3Rpb25z
+2026-12-06T03:26:44.4640983Z L3J1bnMvNDc2MDMwODA1OTYvYXR0ZW1wdHMvMTAWBgorBgEEAYO/MAEWBAgMBnB1
+2026-12-06T03:26:44.4642047Z YmxpYzBUBgorBgEEAYO/MAEYBEYMRHJlcG86ZHVydXR0aTMyMEAyOTI3NjAwMDYv
+2026-12-06T03:26:44.4642906Z Zm0xLWxvb21AMTQyODkzMjUwMDpyZWY6cmVmcy9oZWFkcy9zcGlkZXIyMIGKBgor
+2026-12-06T03:26:44.4643794Z BgEEAdZ5AgQCBHwEegB4AHYA3T0wasbHETJjGR4cmWc3AqJKXrjePK3/h4pygC8p
+2026-12-06T03:26:44.4644725Z 7o4AAAGiSWO9gQAABAMARzBFAiBU0CQynIBHE56o8UFREcv0tNrx+JSnQRrjA1KS
+2026-12-06T03:26:44.4645600Z HZun9gIhALUraRnVMOH4pC0gRPNpvf8c/R+LEVmwuxGwJuN/V95oMAoGCCqGSM49
+2026-12-06T03:26:44.4646768Z BAMDA2cAMGQCMGH2bMZH7aJg+hDzJJYhj6bWOICHEqsVHAzVAu/TXEA60skIh6iA
+2026-12-06T03:26:44.4647650Z keXn4EKL7rm2YwIwE+tU0T58pBnay5MDg1ipzOsChTCCXisurYO17S/KLIwUzfh1
+2026-12-06T03:26:44.4648329Z MoViBDNejc1VMqR1
+2026-12-06T03:26:44.4648709Z -----END CERTIFICATE-----
+2026-12-06T03:26:44.4649003Z 
+2026-12-06T03:26:44.4649518Z ##[endgroup]
+2026-12-06T03:26:44.4650329Z [36mAttestation signature uploaded to Rekor transparency log[39m
+2026-12-06T03:26:44.4651140Z https://search.sigstore.dev?logIndex=4274905577
+2026-12-06T03:26:44.4651954Z [36mAttestation uploaded to repository[39m
+2026-12-06T03:26:44.4652518Z https://github.com/durutti320/fm1-loom/attestations/76989712
+2026-12-06T03:26:44.5324057Z ##[end-action id=__actions_attest-build-provenance.attest;outcome=success;conclusion=success;duration_ms=2051]
+2026-12-06T03:26:44.5413969Z ##[group]Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+2026-12-06T03:26:44.5414398Z with:
+2026-12-06T03:26:44.5414592Z   name: packages
+2026-12-06T03:26:44.5414816Z   path: build/loom8/*
+SHA256SUMS
+
+2026-12-06T03:26:44.5415108Z   if-no-files-found: error
+2026-12-06T03:26:44.5415346Z   compression-level: 6
+2026-12-06T03:26:44.5415564Z   overwrite: false
+2026-12-06T03:26:44.5415779Z   include-hidden-files: false
+2026-12-06T03:26:44.5416013Z env:
+2026-12-06T03:26:44.5416266Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:44.5416701Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+2026-12-06T03:26:44.5417133Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:44.5417516Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:44.5417909Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+2026-12-06T03:26:44.5418333Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+2026-12-06T03:26:44.5418706Z   JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+2026-12-06T03:26:44.5419009Z   AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
+2026-12-06T03:26:44.5419269Z ##[endgroup]
+2026-12-06T03:26:44.7160833Z (node:3061) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-06T03:26:44.7162037Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-06T03:26:44.7262730Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-06T03:26:44.7264941Z The least common ancestor is /home/runner/work/fm1-loom/fm1-loom. This will be the root directory of the artifact
+2026-12-06T03:26:44.7266097Z With the provided path, there will be 10 files uploaded
+2026-12-06T03:26:44.7269161Z Artifact name is valid!
+2026-12-06T03:26:44.7270032Z Root directory input is valid!
+2026-12-06T03:26:45.1134370Z Beginning upload of artifact content to blob storage
+2026-12-06T03:26:45.2195839Z (node:3061) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-06T03:26:46.0686799Z Uploaded bytes 1877217
+2026-12-06T03:26:46.1506051Z Finished uploading artifact content to blob storage!
+2026-12-06T03:26:46.1507195Z SHA256 digest of uploaded artifact zip is 3fff75cc811dcd1fb20af229a8055cc93a1d5d954d07a1fd80a79a86c6adcc74
+2026-12-06T03:26:46.1508668Z Finalizing artifact upload
+2026-12-06T03:26:46.5253858Z Artifact packages.zip successfully finalized. Artifact ID 15968186819
+2026-12-06T03:26:46.5255010Z Artifact packages has been successfully uploaded! Final size is 1877217 bytes. Artifact ID is 15968186819
+2026-12-06T03:26:46.5262141Z Artifact download URL: https://github.com/durutti320/fm1-loom/actions/runs/47603080596/artifacts/15968186819
+2026-12-06T03:26:46.5486938Z Post job cleanup.
+2026-12-06T03:26:46.6761082Z (node:3073) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-06T03:26:46.6762155Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-06T03:26:46.6916749Z Post job cleanup.
+2026-12-06T03:26:46.7931058Z [command]/usr/bin/git version
+2026-12-06T03:26:46.7982677Z git version 2.56.1
+2026-12-06T03:26:46.8028069Z Temporarily overriding HOME='/home/runner/work/_temp/30392084-4577-4424-adbf-63ac112d14a4' before making global git config changes
+2026-12-06T03:26:46.8029723Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-06T03:26:46.8035421Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/fm1-loom/fm1-loom
+2026-12-06T03:26:46.8089612Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-06T03:26:46.8135817Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-06T03:26:46.8502691Z Entering 'base'
+2026-12-06T03:26:46.8622591Z Entering 'base/bsp'
+2026-12-06T03:26:46.8732200Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-06T03:26:46.8793207Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-06T03:26:46.9157275Z Entering 'base'
+2026-12-06T03:26:46.9202630Z Entering 'base/bsp'
+2026-12-06T03:26:46.9423420Z Cleaning up orphan processes
+2026-12-06T03:26:46.9780835Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/attest-build-provenance/predicate@1176ef556905f349f669722abf30bce1a6e16e01, actions/attest@ce27ba3b4a9a139d9a20a4a07d69fabb52f1e5bc, actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683, actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065, actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
