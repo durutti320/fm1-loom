@@ -17,6 +17,7 @@
  *   projnew                      a new project (Setup's NEW PROJECT)
  *   projsave SLOT [NAME]         the project saved into slot SLOT (1..3), named NAME ('_' for a space) if given
  *   storesave FILE, storeload FILE   the simulated flash's store to a file, and back (an old build's projects)
+ *   storepoke OBJ AT X               a stored object's byte AT XORed with X (a broken copy)
  *   cores N                      the second core on (1) or off (0): its job then runs in place
  *   passkey N                    a Bluetooth pairing waits for code N (the header shows it; -1 none)
  *   samples FILE                 the user sample bank from FILE (an image from tools/loom_samples.py build), as an
@@ -1711,6 +1712,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         if (project_save(slot))
             host_die("upgrade9: not saved", a);
         printf("upgrade9: slot %d made format %u (%d lanes)\n", slot + 1, PROJ_FORMAT, nl);
+    }
+    else if (!strcmp(cmd, "storepoke")) {          /* storepoke OBJ AT X: the simulated flash's object OBJ, its byte
+                                                     * AT XORed with X (a stored copy broken: the load's fallbacks) */
+        unsigned o = 0, at = 0, x = 0;
+        store_ready();
+        if (sscanf(plat_host_line, "%*s %u %u %u", &o, &at, &x) != 3 || o >= OBJ_NOBJ || store_len[o] <= (int32_t)at)
+            host_die("storepoke: OBJ AT X, inside a stored object", a);
+        store[o][at] ^= (uint8_t)x;
     }
     else if (!strcmp(cmd, "storesave") || !strcmp(cmd, "storeload")) {   /* storesave FILE / storeload FILE: the
                                                      * simulated flash's store objects to a file and back (an old

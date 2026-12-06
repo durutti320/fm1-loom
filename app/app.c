@@ -68,8 +68,12 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 }
 
 /* ---- the contract */
+static uint8_t boot_told;                           /* (app_frame: power-on's word on the project said) */
+static uint32_t boot_t;
 void app_init(void)
 {
+    boot_told = 0;
+    boot_t = plat_ms();
 #ifndef PLAT_HOST
     plat_loom_init();
 #endif
@@ -159,6 +163,16 @@ static void usb_host_poll(void)
 }
 void app_frame(void)
 {
+#if BOARD_SMK37
+    if (!boot_told && plat_ms() - boot_t >= 2500u) {   /* (after the power-on's own screens: held 8 s) */                                    /* (power-on: patterns that did not load said, with why: project.c) */
+        boot_told = 1;
+        if (proj_load_why) {
+            char t[16];
+            num_s(proj_load_why, s_cat(t, "load code "));
+            ui_warn(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", t);
+        }
+    }
+#endif
     plat_usb_audio_full(proj.usb_full);             /* Setup's USB AUDIO: follows the knob, or full */
     usb_host_poll();
     ui_frame();

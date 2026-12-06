@@ -74,6 +74,11 @@ static void say_no(const char *a, const char *b)
     ui.msg_until = plat_ms() + 2000u;
 }
 void ui_say(const char *a, const char *b) { say(a, b); }
+void ui_warn(const char *a, const char *b)       /* (a warning held 8 s: power-on's, app.c) */
+{
+    say_no(a, b);
+    ui.msg_until = plat_ms() + 8000u;
+}
 const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /* (the header's: a kit's Key, Sends ...) */
 
 #define SONG_REP_DEF 4                           /* a song's first slot: four bars */
@@ -3460,6 +3465,14 @@ static int save_project(int slot)
     }
     rc = project_save(slot);
     if (rc != 0) {
+#if BOARD_SMK37
+        if (rc == -4) {                          /* (written, but read back it is not the patterns: project.c) */
+            char w[16];
+            num_s(proj_save_why, s_cat(w, "check code "));
+            say_no("NOT SAVED", w);
+            return rc;
+        }
+#endif
         say_no("NOT SAVED", "flash error");
         return rc;
     }
@@ -3513,6 +3526,13 @@ static void do_load_proj(void)
                                                   * at power-on) */
     if (project_load(slot) != 0) {
         project_device_put();
+#if BOARD_SMK37
+        if (proj_load_why > 10u) {                   /* (its patterns did not load: the slot left alone) */
+            char w[16];
+            num_s(proj_load_why, s_cat(w, "load code "));
+            say_no(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", w);
+        } else
+#endif
         say_no(proj_slot >= NPROJ ? "OLD FORMAT" : "EMPTY SLOT", "defaults loaded");
     } else {
         project_device_put();

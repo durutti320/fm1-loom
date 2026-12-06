@@ -886,6 +886,14 @@ static void migrate_old(int fmt)
 
 /* 0 = loaded; -1 = not there or not good (pats then holds garbage). An older format's (load_format) as it was
  * saved, then migrated */
+/* why the patterns last failed to load (shown at power-on, SPIDER): 1 no store, 2 not this layout, 3 unpacking
+ * failed, 4 its check failed, 5 an eight-track one's unpacking or check; +10: the settings had loaded but no
+ * patterns did; +20: the newest save's did not, an older save's did. Either way SPIDER leaves the slot alone (nothing
+ * written over it until a SAVE chooses one), so a backup still holds what did not load */
+static uint8_t load_why, proj_load_why;
+#if BOARD_SMK37
+static uint8_t proj_save_why;                         /* (SPIDER: the last save's read-back check, 0 good: stream_verify) */
+#endif
 static int load_stream(int n, uint32_t prev)
 {
     uint8_t *raw = (uint8_t *)&pats;
@@ -897,8 +905,10 @@ static int load_stream(int n, uint32_t prev)
         uint8_t *sc = scratch8();
         stored_known[stream_obj[0]] = !(prev & 1u);
         stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
-        if (lz_decompress2(&src, raw, P6_END, sc, len) || crc32_two(raw, P6_END, sc, len) != crc)
+        if (lz_decompress2(&src, raw, P6_END, sc, len) || crc32_two(raw, P6_END, sc, len) != crc) {
+            load_why = 5;
             return -1;
+        }
         pats_from8(sc);
         load_eight = 1;
         packed_len = plen;
@@ -911,12 +921,14 @@ static int load_stream(int n, uint32_t prev)
     if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
         plen > STREAM_CAP)
 #endif
-        return -1;                                /* (its own length says its format: settings saved alone, as
+        return load_why = 2, -1;                  /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
-    if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
-        return -1;
+    if (lz_decompress(&src, raw, len))
+        return load_why = 3, -1;
+    if (crc32_of(raw, len) != crc)
+        return load_why = 4, -1;
     if (len != RAW_LEN)                           /* (an older store: no hit settings) */
         memset(pats.hit, 0, sizeof pats.hit);
     if (len == RAW_LEN17 && load_format > 17u)
@@ -1075,6 +1087,7 @@ int project_load(int slot)
     project_defaults();
     packed_len = 0;
     load_format = PROJ_FORMAT;
+    load_why = proj_load_why = 0;
 #if NTRK == 6
     load_eight = 0;
 #endif
@@ -1114,12 +1127,16 @@ int project_load(int slot)
                                            * writes over it unasked (it took a song once, 2026-10-19); SAVE TO
                                            * chooses a slot */
     }
+    {
+#if BOARD_SMK37
+    int set_ok = !bad;
+#endif
     n = plat_store_load(stream_obj[0], io_buf, sizeof io_buf);
     if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
         if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
                                                        * copies, fewest first (the newest save that checks out) */
             uint32_t prev;
-            int ok = 0, b;
+            int ok = 0, b, why0 = load_why;
             for (b = 1; b <= NSTREAM && !ok; b++)
                 for (prev = 1; prev < (1u << NSTREAM) && !ok; prev++) {
                     if (__builtin_popcount(prev) != b)
@@ -1130,11 +1147,24 @@ int project_load(int slot)
             if (!ok) {                                /* nothing checks out: the defaults, not garbage */
                 patterns_init(&pats);
                 bad = 1;
-            }
+                proj_load_why = (uint8_t)(why0 ? why0 : 1);
+            } else
+                proj_load_why = (uint8_t)(20u + why0);    /* (an older save's: the newest lost, said) */
         }
         patterns_clamp();
     } else {
         bad = 1;
+        proj_load_why = 1;
+    }
+#if BOARD_SMK37
+    if (proj_load_why && set_ok) {                    /* (a project whose patterns did not load: its slot left alone,
+                                                       * not autosaved over with empty patterns: 6 Dec 2026) */
+        if (proj_load_why < 20u)
+            proj_load_why = (uint8_t)(proj_load_why + 10u);
+        proj_slot = NPROJ;
+    } else
+        proj_load_why = 0;                            /* (an empty slot, another format's: nothing to say here) */
+#endif
     }
 #if NTRK == 6
     migrated = !bad && (load_format != PROJ_FORMAT || load_eight) ? (uint8_t)slot : 0xFF;
@@ -1147,6 +1177,48 @@ int project_load(int slot)
 static void count_next(void);                         /* (below: the save count) */
 /* 0 = saved and verified; -1 = the settings failed; -7 = the patterns do not fit (nothing written) */
 static int project_write(int slot);
+#if BOARD_SMK37
+/* the stream just written, read back from the flash and unpacked against pats without writing them: 0 it holds
+ * exactly the patterns; 1 its header, 2 its check (the patterns changed while packing), 3 a byte that does not come out
+ * as pats has it, or the stream short (SPIDER: SAVED said only for patterns that will load: 6 Dec 2026) */
+static int stream_verify(void)
+{
+    const uint8_t *raw = (const uint8_t *)&pats;
+    int n = plat_store_load(stream_obj[0], io_buf, sizeof io_buf);
+    uint32_t w = 0, len, dist;
+    st_in_t s = {0, n, STREAM_HDR, packed_len, 0};
+    if (n < (int)STREAM_HDR || get32(io_buf) != PROJ_STREAM || get32(io_buf + 4) != RAW_LEN ||
+        get32(io_buf + 12) != packed_len)
+        return 1;
+    if (get32(io_buf + 8) != crc32_of(raw, RAW_LEN))
+        return 2;
+    while (w < RAW_LEN) {                             /* (lz_decompress, each byte compared: a copy's source is pats
+                                                       * itself, the same as what came out so far) */
+        int c = st_get(&s), b;
+        if (c < 0)
+            return 3;
+        if (c < 0x80) {
+            for (len = (uint32_t)c + 1u; len; len--, w++)
+                if (w >= RAW_LEN || (b = st_get(&s)) < 0 || (uint8_t)b != raw[w])
+                    return 3;
+            continue;
+        }
+        len = ((uint32_t)c & 0x7Fu) + LZ_MIN;
+        if ((b = st_get(&s)) < 0)
+            return 3;
+        dist = (uint32_t)b;
+        if ((b = st_get(&s)) < 0)
+            return 3;
+        dist = (dist | (uint32_t)b << 8) + 1u;
+        if (dist > w || len > RAW_LEN - w)
+            return 3;
+        for (; len; len--, w++)
+            if (raw[w - dist] != raw[w])
+                return 3;
+    }
+    return 0;
+}
+#endif
 int project_save(int slot)
 {
     uint32_t i;
@@ -1184,6 +1256,11 @@ static int project_write(int slot)
     if ((rc = save_buf(OBJ_PROJ(slot, 0), (uint32_t)n)) != 0)
         return rc < 0 ? -1 : rc;
     rc = save_stream();
+#if BOARD_SMK37
+    proj_save_why = 0;
+    if (rc == 0 && (proj_save_why = (uint8_t)stream_verify()) != 0)
+        rc = -4;                                  /* (NOT SAVED, with the check's code: ui.c save_project) */
+#endif
     if (rc == 0 && migrated == slot)
         migrated = 0xFF;                          /* (saved whole: this format now) */
     return rc;
