@@ -961,6 +961,10 @@ static float fx_cost(int k)                                /* an effect a block 
         return 0.0f;
     if (!fx_awake(FXS(k)))
         return 0.7f;
+#if BLOODCLOT
+    if (pick == FXT_REVERB + RV_SPRING)         /* (timed on a computer: 1.6 of the lush one; not yet on an SMK) */
+        return 12.0f;
+#endif
     return type == FXT_DELAY ? 3.9f : type == FXT_CHORUS ? 3.0f : pick == FXT_REVERB ? 10.4f : 7.5f;
 }
 static float load_model(int *nsyn, int *ndrum)
