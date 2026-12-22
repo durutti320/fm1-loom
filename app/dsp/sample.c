@@ -85,8 +85,9 @@ static void fact_init(void)
         s->n = s->split = SMP_XTRA[i].n;
         s->adp2 = 0;
         s->rate = SMP_XTRA[i].rate;
-        s->ls = s->le = 0;
-        s->root = 60;
+        s->ls = SMP_XTRA[i].ls;
+        s->le = SMP_XTRA[i].le;
+        s->root = SMP_XTRA[i].root;
         s->bars = 0;
         for (k = 0; k < SMP_NAME - 1 && SMP_XTRA[i].name[k]; k++)
             s->name[k] = SMP_XTRA[i].name[k];

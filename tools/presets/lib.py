@@ -63,6 +63,8 @@ def P(name, role, engine, knobs, mode="poly", glide=0, bend=2, volume=100, amp=(
         return
     if engine in SPIDER_DROPS and SMK:         # LOOM-8's engines SPIDER leaves out (synth.h EG_DROPPED)
         return
+    if engine in ("sample", "slice") and knobs["sample"] is None:   # (smp: not in this build)
+        return
     assert engine in KNOBS, (name, engine)
     assert len(name) <= 11 and name == name.lower(), name
     assert sorted(knobs) == sorted(KNOBS[engine]), (name, knobs)
@@ -86,6 +88,16 @@ def P(name, role, engine, knobs, mode="poly", glide=0, bend=2, volume=100, amp=(
 
 
 def smp(name):
-    """a factory sample's index by its name (tools/gen_samples.py's order)"""
+    """a built-in sample's index by its name (tools/gen_samples.py's order; SPIDER's and BLOODCLOT's after the user
+    slots); None where this build has not got it (BLOODCLOT: no strings, brass, flute, orchestra hit): P then leaves the
+    preset out"""
     import gen_samples
-    return gen_samples.names().index(name)
+    import sampleio
+    names = gen_samples.names()
+    if name in names:
+        return names.index(name)
+    more = [n for n, *_ in (gen_samples.ACOUSTIC if SMK else []) + gen_samples.DUB_XTRA]
+    if name in more:
+        return len(names) + sampleio.BANK_N + more.index(name)
+    assert gen_samples.DUB, name
+    return None

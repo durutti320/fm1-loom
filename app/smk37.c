@@ -75,8 +75,12 @@ static struct {
            .fx_back = 0xFF};
 #define LSMK_PAD_THROW 6                        /* pad 7: the throws (tapped: their mute; held: the conductor's) */
 #define LSMK_PAD_FX 7                           /* pad 8: FX I's page, then FX II's, then back */
-/* the faders' second bank: T5, T6 and the two effects' returns (their levels) */
+/* the faders' second bank: T5, T6 and the two effects' returns (their levels); BLOODCLOT: HORN VOX SIRN HAND */
+#if BLOODCLOT
+static const uint8_t LSMK_FB1[4] = {4, 5, 6, 7};
+#else
 static const uint8_t LSMK_FB1[4] = {4, 5, AUX_FX1, AUX_FX2};
+#endif
 static const char *const LSMK_RATE[NSEQ_RP] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64"};
 #define LSMK_NR_TAP_MS 400u                     /* NOTE REPEAT let go sooner: a tap (on / off); later: the LFO page */
 #define LSMK_ARP_TAP_MS 400u                    /* ARP let go sooner: a tap (the player on / off); later: Players */
@@ -448,7 +452,11 @@ static void lsmk_buttons(void)
         lsmk.fbank = (uint8_t)((lsmk.fbank + 1u) % 3u);
         for (f = 0; f < 4; f++)
             lsmk.flast[f] = 0xFF;                  /* (the other bank: each fader waits to move) */
+#if BLOODCLOT
+        say("FADERS", lsmk.fbank == LSMK_FB_MACRO ? "echo and spring" : lsmk.fbank ? "HORN to HAND" : "DRUM to ORGN");
+#else
         say("FADERS", lsmk.fbank == LSMK_FB_MACRO ? "cutoff, res, send I, II" : lsmk.fbank ? "T5, T6, FX I, II" : "T1 to T4");
+#endif
     }
 }
 
@@ -490,6 +498,12 @@ static void lsmk_faders(void)
         if (v == lsmk.flast[f])
             continue;
         lsmk.flast[f] = (uint8_t)v;
+#if BLOODCLOT
+        if (lsmk.fbank == LSMK_FB_MACRO) {
+            bc_fader(f, v);
+            continue;
+        }
+#endif
         if (lsmk.fbank == LSMK_FB_MACRO) {         /* the macro bank: the played track's */
             static const char *const NM[4] = {"cutoff", "resonance", "send I", "send II"};
             int p;
@@ -514,6 +528,12 @@ static void lsmk_wheels(void)
 {
     int t = lsmk_play_trk();
     int32_t b = plat_bend();
+#if BLOODCLOT
+    if (bc.sirn)
+        t = BC_SIRN;                               /* (CHORD's siren: the wheel its pitch) */
+    else if (ui.page == P_MIX && t != BC_SIRN)
+        t = 0xFF;                                  /* (the desk: the wheel bends the echo: bc_poll) */
+#endif
     if (t < 0 || t >= NTRK)
         t = 0xFF;
     if (t != lsmk.bend_trk) {                      /* another track: the one before unbent */
@@ -595,6 +615,17 @@ static void lsmk_modw(void)
     uint32_t m = plat_modw(), cur;
     const tp_info_t *in;
     char s[24];
+#if BLOODCLOT
+    if (bc.sirn) {                                 /* CHORD's siren: the wheel its speed (the LFO's, free: 8 .. 127) */
+        if (m != lsmk.mw_last) {
+            lsmk.mw_last = (uint8_t)m;
+            set_tp(BC_SIRN, TP_LSPEED, 30 + (int)(m * 77u / 127u));
+            s_cat(num_s(m * 100u / 127u, s_cat(s, "speed ")), "%");
+            say("SIREN", s);
+        }
+        return;
+    }
+#endif
     if (daw_mw != MW_FILTER) {
         if (m != lsmk.mw_last)
             lsmk_ca(m);
@@ -658,6 +689,9 @@ static void lsmk_poll(void)
     if (daw_on)                                    /* (< + >: DAW mode, from the next frame) */
         return;
     lsmk_faders();
+#if BLOODCLOT
+    bc_poll();
+#endif
     lsmk_wheels();
     lsmk_modw();
     lsmk_volume();

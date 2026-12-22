@@ -276,6 +276,43 @@ if SMK:
         ac("crash", db=1, pan=40),
         ac("rim", db=0, pan=86),
     ]))
+# BLOODCLOT: the hand drums (tools/prep_bloodclot.py) as a Nyabinghi set, and a sound system's box of effects
+if gen_samples.DUB:
+    DX = {name: len(gen_samples.names()) + sio.BANK_N + len(gen_samples.ACOUSTIC) + i
+          for i, (name, _, _) in enumerate(gen_samples.DUB_XTRA)}
+    DP = {name: i for i, name in enumerate(gen_samples.names())}
+
+    def dx(sample, pitch=64, **key):
+        return dict(model=M["sample"], knobs=[DX[sample] if sample in DX else DP[sample], pitch, 0, 0], **key)
+
+    KITS += [
+        ("Nyabinghi", [                              # black keys 1-11, pads 9-16 (KNOB BANK): thunder, funde, repeater
+            dx("thunder", db=5),                     # 1 the thunder, open: the one
+            dx("thunder dmp", db=4),                 # 2 the thunder, damped: the three
+            dx("funde", db=2, pan=58),               # 3 the funde, the heartbeat
+            dx("funde dmp", db=1, pan=58),           # 4 the funde, damped
+            dx("repeater", db=1, pan=78),            # 5 the repeater, open
+            dx("repeater", 69, db=0, pan=82),        # 6 the repeater, a higher tone
+            dx("rep slap", db=2, pan=80),            # 7 the repeater's slap
+            ac("shaker", db=-5, pan=44),             # 8 a shaker
+            dx("vibraslap", db=-4, pan=36),          # 9 a vibraslap
+            ac("clap", db=4, pan=70),                # 10 hands
+            ac("conga", 59, db=0, pan=52),           # 11 another drum, low
+        ]),
+        ("DubFX", [
+            dx("hey", db=0),
+            dx("aah min", 69, db=0),
+            dx("aah maj", 69, db=0),
+            dx("hey", 57, db=1),                     # (the crowd again, lower)
+            dx("prekeh", db=2),
+            dx("horns min", 61, db=2),               # (A minor, as the riddim)
+            dx("horns maj", 57, db=2),               # (F major)
+            dx("horn fall", 61, db=2),
+            dx("vibraslap", db=-2),
+            ac("crash", db=0),
+            dict(model=M["xfm"], knobs=[84, k127(60), k127(50), k127(90), k127(10), k127(60), k127(20)], db=-6),
+        ]),
+    ]
 assert all(len(keys) == 11 and len(name) <= 11 for name, keys in KITS)
 # SPIDER shows each kit by what it is (Cam, 2026-11-07: "acoustic, 909 etc"), lower case as its sounds' names; LOOM-8's
 # names stay each kit's id (kits.h GKIT_ID: rhythms.h names the kit a rhythm was written for by it), and the FM-1's
@@ -292,6 +329,7 @@ SPIDER_NAME = {
     "Velvet": "dusty",        # a round kick, the 909 clap, dusty hats
     "Twill": "909",           # the 909's own circuits and its cymbals
     "Acoustic": "acoustic",   # VCSL's drums
+    **({"Nyabinghi": "nyabinghi", "DubFX": "dub fx"} if gen_samples.DUB else {}),   # BLOODCLOT's
 }
 KIT0_NAME = "analog" if SMK else "Loom"
 assert not SMK or (set(SPIDER_NAME) == {n for n, _ in KITS} and all(len(n) <= 11 for n in SPIDER_NAME.values())
@@ -319,6 +357,8 @@ def header():
            f"#define NGKITS {len(KITS)}",
            *([f"#define GKIT_ACOUSTIC {[n for n, _ in KITS].index('Acoustic')}   /* SPIDER's acoustic kit (GKIT's "
               "index): its new project's */"] if SMK else []),
+           *([f"#define GKIT_NYABINGHI {[n for n, _ in KITS].index('Nyabinghi')}   /* BLOODCLOT's hand drums: HAND's */"]
+             if gen_samples.DUB else []),
            f'#define KIT0_NAME "{KIT0_NAME}"                /* the default kit (LOOM-8\'s own models) as shown */',
            "/* each kit as shown (SPIDER: by what it is), and its id (LOOM-8's name: rhythms.h's) */",
            "static const char *const GKIT_NAME[NGKITS] = {" + ", ".join(f'"{shown(n)}"' for n, _ in KITS) + "};",

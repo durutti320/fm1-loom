@@ -50,7 +50,11 @@ static void zero16(int16_t *b, int32_t n);
 
 const char *const FXT_NAME[NFXT] = {"chorus", "delay", "lofi", "phaser", "reverb"};
 const char *const RV_NAME[NRV] = {"plate", "room", "studio S", "studio M", "studio L", "hall", "half echo",
-                                  "space echo", "chaos echo", "one echo", "lush"};
+                                  "space echo", "chaos echo", "one echo", "lush",
+#if BLOODCLOT
+                                  "spring",
+#endif
+                                  };
 static const char *const FXT_KNOB[NFXT][4] = {
     {"rate", "depth", "feedback", "width"}, {"time", "fine", "repeats", "tone"},
     {"rate", "bits", "smooth", "width"},    {"freq", "depth", "rate", "feedback"},
@@ -67,6 +71,9 @@ const uint8_t FXT_DEFAULT[NFXT][4] = {
 };
 const uint8_t RV_SPU_DEFAULT[4] = {127, 64, 64, 0};   /* the console's sizes, its decay, flat, its own filter */
 const uint8_t RV_LUSH_DEFAULT[4] = {64, 64, 56, 48};  /* (fx.h) */
+#if BLOODCLOT
+const uint8_t RV_SPRING_DEFAULT[4] = {60, 84, 64, 36};
+#endif
 
 const char *fx_pick_name(int pick)
 {
@@ -109,8 +116,32 @@ typedef struct {
     uint8_t phase;
 } lush_t;
 
+#if BLOODCLOT
+/* the spring tank: two springs, each a line whose end comes back inverted, as a wave does off the end of a spring,
+ * through a chain of allpasses that hold high notes back more than low ones: every bounce spreads a little further into
+ * the rising "pew" a struck tank makes (after Parker and Välimäki's parametric spring reverberation, 2010). At half
+ * rate, the allpasses stretched by three: they spread what is under 3.7 kHz, the most just there (3 kHz comes 9 ms after
+ * 1 kHz at the first bounce, 45 ms at the fifth). The lines are in the reverb's memory, the allpasses' states in the
+ * chorus's */
+#define SPR_M 48                      /* allpasses a spring */
+#define SPR_K 3                       /* their stretch: as many banks of states, a tick each in turn */
+#define SPR_A 0.72f                   /* their coefficient */
+#define SPR_LEN 2048                  /* samples a spring's line holds, a power of two (93 ms) */
+#define SPR_WET 0.8f                  /* its level beside the plate's */
+typedef struct {
+    int32_t w, clear, quiet;
+    uint8_t phase, bank;
+    uint32_t rnd;
+    float in, il, wph, wob, crash, clp, lp[2], hp[2], out[2], prev[2], tl, th, tr, thr;
+} spring_t;
+_Static_assert(2 * SPR_K * SPR_M * 4 <= CHO_N * 2 && 2 * SPR_LEN <= FX_RV_LEN, "the springs do not fit their memory");
+#endif
+
 struct fxslot {
-    int16_t cho[CHO_N];
+    union {
+        int16_t cho[CHO_N];
+        float spr[CHO_N / 2];                 /* (BLOODCLOT's spring: its allpasses' states) */
+    };
     int16_t *dl, *dr, *rv;
     uint8_t type, type_t, hpv, lpv;
     uint8_t mode, mode_t;                     /* the reverb's mode: running, and as set */
@@ -125,6 +156,10 @@ struct fxslot {
     int32_t dw, dquiet, dph;                  /* (the line at half rate: dph, the pair's second frame) */
     float dcur, dlpl, dlpr, dal, dar;         /* (the pair being summed into the slot at dw) */
     float dwa, dwb;                           /* PING WIDTH: a side's echo into its own side, into the other (fx_width) */
+#if BLOODCLOT
+    float dbend, dwow, dhl, dhr;              /* the tape: fx_tape's bend, the wow's phase, the repeats' high-pass a side */
+    uint8_t drun;                             /* and its runaway */
+#endif
     /* lofi */
     float lph, lhold, lin1, lout1, lwph;
     /* phaser */
@@ -135,6 +170,9 @@ struct fxslot {
     union {                                   /* the SPU reverb or lush (one mode at a time: fx_states) */
         spu_t spu;
         lush_t lu;
+#if BLOODCLOT
+        spring_t sg;
+#endif
     };
 };
 _Static_assert(sizeof(struct fxslot) <= FXSLOT_BYTES, "fxslot_t does not fit FXSLOT_BYTES");
@@ -163,6 +201,9 @@ static void fx_states(fxslot_t *f)              /* a fresh effect: its states at
     f->dw = 0; f->dquiet = 2 * FX_DLY_LEN; f->dlpl = f->dlpr = 0.0f;
     f->dph = 0; f->dal = f->dar = 0.0f;
     f->dcur = f->pt[0];                       /* a new delay starts on time (the slew is for changes) */
+#if BLOODCLOT
+    f->dhl = f->dhr = f->dwow = 0.0f;
+#endif
     f->lph = f->lhold = f->lin1 = f->lout1 = f->lwph = 0.0f;
     for (i = 0; i < 4; i++) {
         f->pxl[i] = f->pyl[i] = f->pxr[i] = f->pyr[i] = 0.0f;
@@ -175,6 +216,17 @@ static void fx_states(fxslot_t *f)              /* a fresh effect: its states at
     f->rtl[0] = f->rtl[1] = f->rtr[0] = f->rtr[1] = 0.0f;
     for (i = 0; i < 6; i++)
         f->pc[i] = f->pt[i];
+#if BLOODCLOT
+    if (f->mode == RV_SPRING) {
+        spring_t *g = &f->sg;
+        uint8_t *z = (uint8_t *)g;
+        for (i = 0; i < (int)sizeof *g; i++)
+            z[i] = 0;
+        g->clear = 2 * SPR_LEN;
+        g->quiet = FX_RV_LEN;
+        g->rnd = 0x5EED1E55u;
+    } else
+#endif
     if (f->mode != RV_LUSH) {
         spu_reset(&f->spu, f->mode);
     } else {
@@ -245,6 +297,17 @@ static void fx_derive(fxslot_t *f)
             f->pt[4] = (0.004f + 0.03f * a) * 22050.0f;               /* the pre-delay grows with the size: 4 .. 34 ms */
             break;
         }
+#if BLOODCLOT
+        if (f->mode_t == RV_SPRING) {
+            f->pt[0] = 0.62f * fm_exp2f(a * 1.4f);                    /* size: the springs' lengths x0.62 .. x1.6 */
+            f->pt[1] = 0.45f + 0.51f * fm_sqrtf(b);                   /* decay: what comes back at each bounce */
+            f->pt[2] = c < 0.5f ? onepole_k(20000.0f * fm_exp2f(-(0.5f - c) * 9.29f)) : 1.0f;   /* tone: the plate's */
+            f->pt[5] = c > 0.5f ? onepole_k(20.0f * fm_exp2f((c - 0.5f) * 13.29f)) : 0.0f;
+            f->pt[3] = 1.0f - fm_expf(-FM_TWO_PI * 6500.0f * fm_exp2f(-d * 2.6f) / 22050.0f);   /* damp: 6.5 .. 1.1 kHz */
+            f->pt[4] = 0.0f;
+            break;
+        }
+#endif
         if (f->mode_t != RV_PLATE) {                                  /* an SPU mode: */
             f->pt[0] = 1.0f + 3.0f * a;                               /* size: the registers x1 .. x4 */
             f->pt[1] = b;                                             /* decay: the wall feedback (spu_derive) */
@@ -434,9 +497,29 @@ static inline float tap16(const int16_t *b, float rp)
 
 /* the delay: its lines at half rate (22.05 kHz: a slot a pair of frames, their mean; the repeats low-passed by the
  * tone, at 4 kHz by default, so the 11 kHz the line keeps is enough), read at the frame's own place between slots */
+#if BLOODCLOT
+void fx_tape(fxslot_t *f, float bend, int run)
+{
+    f->dbend = bend < -0.6f ? -0.6f : bend > 0.6f ? 0.6f : bend;
+    f->drun = (uint8_t)(run != 0);
+}
+#endif
 static void do_delay(fxslot_t *f, const float *x, float *ol, float *orr, int m, int any, int lag)
 {
+#if BLOODCLOT
+    /* a tape echo: the time bent (fx_tape) and wavering a little (a wow of 0.7 Hz, about 7 cents each way), the repeats
+     * losing their lows as well as their highs, and in runaway feeding on themselves up to a soft ceiling */
+    const float tc = f->pc[3], wa = f->dwa, wb = f->dwb, hk = 0.017f, fb = f->drun ? 1.36f : f->pc[2];
+    const float top = (float)(FX_DLY_LEN - 128) * 2.0f;
+    float target = f->pt[0] * (1.0f + f->dbend) * (1.0f + 0.0009f * fm_sin_turns(f->dwow)), hl = f->dhl, hr = f->dhr;
+    const int run = f->drun;
+    f->dwow += 0.7f * (float)m / SR;
+    if (f->dwow >= 1.0f)
+        f->dwow -= 1.0f;
+    target = target > top ? top : target;
+#else
     const float target = f->pt[0], fb = f->pc[2], tc = f->pc[3], wa = f->dwa, wb = f->dwb;
+#endif
     float dcur = f->dcur, lpl = f->dlpl, lpr = f->dlpr, al = f->dal, ar = f->dar;
     int32_t w = f->dw, quiet = f->dquiet, ph = f->dph;
     int i;
@@ -450,7 +533,14 @@ static void do_delay(fxslot_t *f, const float *x, float *ol, float *orr, int m, 
     }
     for (i = 0; i < m; i++) {
         float rp, tl, tr, a, b;
+#if BLOODCLOT
+        {                                     /* (the tape's inertia: never past twice its speed, nor under half) */
+            float d = (target - dcur) * 0.0004f;
+            dcur += d < -1.0f ? -1.0f : d > 0.5f ? 0.5f : d;
+        }
+#else
         dcur += (target - dcur) * 0.0008f;
+#endif
         rp = (float)w + 0.5f * (float)ph - 0.5f * dcur;
         if (rp < 0.0f)
             rp += (float)FX_DLY_LEN;
@@ -458,8 +548,17 @@ static void do_delay(fxslot_t *f, const float *x, float *ol, float *orr, int m, 
         tr = tap16(f->dr, rp);
         lpl += tc * (tl - lpl);               /* tone: the repeats darken */
         lpr += tc * (tr - lpr);
+#if BLOODCLOT
+        hr += hk * (lpr - hr);                /* (120 Hz: each repeat thinner, and nothing to boom in a runaway) */
+        hl += hk * (lpl - hl);
+        a = (lag ? 0.0f : x[i]) + (lpr - hr) * fb;
+        b = (lpl - hl) * fb;
+        if (run)
+            a = 0.3f * fm_tanhf(3.333f * a), b = 0.3f * fm_tanhf(3.333f * b);
+#else
         a = (lag ? 0.0f : x[i]) + lpr * fb;   /* ping-pong: the send and the right into the left, */
         b = lpl * fb;                         /* the left into the right */
+#endif
         if (a > 1.0f || a < -1.0f) a = fm_tanhf(a);
         if (b > 1.0f || b < -1.0f) b = fm_tanhf(b);
         al += a;
@@ -493,6 +592,10 @@ static void do_delay(fxslot_t *f, const float *x, float *ol, float *orr, int m, 
     f->dcur = dcur;
     f->dlpl = fm_flush(lpl);
     f->dlpr = fm_flush(lpr);
+#if BLOODCLOT
+    f->dhl = fm_flush(hl);
+    f->dhr = fm_flush(hr);
+#endif
     f->dquiet = quiet;
 }
 
@@ -687,6 +790,105 @@ static void do_reverb(fxslot_t *f, const float *x, float *ol, float *orr, int m,
     f->rtr[0] = fm_flush(th0); f->rtr[1] = fm_flush(th1);
     f->rquiet = quiet;
 }
+
+#if BLOODCLOT
+void fx_crash(fxslot_t *f)
+{
+    if (f->type == FXT_REVERB && f->mode == RV_SPRING)
+        f->sg.crash = 1.0f, f->sg.wob = 1.0f;
+}
+/* a spring's end, one tick (22.05 kHz): what its line gives now, len ago (*d), and what goes back into its near end */
+static inline float spring_end(spring_t *g, int s, float in, const int16_t *line, float len, float fb, float dk, float *d)
+{
+    float rp = (float)g->w - len, v;
+    int32_t i0;
+    if (rp < 0.0f)
+        rp += (float)SPR_LEN;
+    i0 = (int32_t)rp;
+    v = s16f(line[i0 & (SPR_LEN - 1)]);
+    v += (s16f(line[(i0 + 1) & (SPR_LEN - 1)]) - v) * (rp - (float)i0);
+    *d = v;
+    g->lp[s] += dk * (in - fb * v - g->lp[s]);
+    g->hp[s] += 0.022f * (g->lp[s] - g->hp[s]);   /* (nothing under 80 Hz goes round) */
+    return g->lp[s] - g->hp[s];
+}
+static void do_spring(fxslot_t *f, const float *x, float *ol, float *orr, int m, int any)
+{
+    spring_t *g = &f->sg;
+    const float tlk = f->pc[2], thk = f->pc[5], fb = f->pc[1], dk = f->pc[3];
+    int i;
+    if (g->clear > 0) {                       /* just chosen: its lines emptied first (its states are: fx_states) */
+        zero16(f->rv, 2 * SPR_LEN);
+        g->clear = 0;
+        return;
+    }
+    if (!any && g->quiet >= 4 * SPR_LEN && g->crash < 1e-4f)
+        return;
+    for (i = 0; i < m; i++) {
+        float yl, yr;
+        g->il += 0.5f * (x[i] - g->il);
+        g->in += 0.5f * g->il;
+        if (g->phase & 1u) {                  /* the second of a pair: a tick */
+            float in = g->in, l0, l1, w;
+            const uint32_t b = g->bank;
+            g->bank = (uint8_t)(b + 1u >= SPR_K ? 0u : b + 1u);
+            if (g->crash > 1e-4f) {           /* kicked: a thump and a rattle, 12 ms of it */
+                g->rnd = g->rnd * 1664525u + 1013904223u;
+                g->clp += 0.35f * ((float)(int32_t)g->rnd * (1.0f / 2147483648.0f) - g->clp);
+                in += g->crash * (1.6f * g->clp + 0.5f);
+                g->crash *= 0.9962f;
+            }
+            g->wph += 5.5f / 22050.0f;        /* the springs swinging: a little always, plainly after a kick */
+            if (g->wph >= 1.0f)
+                g->wph -= 1.0f;
+            g->wob *= 0.99993f;
+            w = (0.6f + 9.0f * g->wob) * fm_sin_turns(g->wph);
+            l0 = fm_clampf(904.0f * f->pc[0] + w, 8.0f, (float)(SPR_LEN - 4));
+            l1 = fm_clampf(797.0f * f->pc[0] - 0.8f * w, 8.0f, (float)(SPR_LEN - 4));
+            {   /* both springs' allpasses in one loop (each: y = a v + (1 - a^2) z, z = v - a z) */
+                const float a = SPR_A, c = 1.0f - SPR_A * SPR_A;
+                float *z = f->spr + 2 * SPR_M * (int32_t)b;
+                float v0 = spring_end(g, 0, in, f->rv, l0, fb, dk, &l0);
+                float v1 = spring_end(g, 1, in, f->rv + SPR_LEN, l1, fb, dk, &l1);
+                int k;
+                for (k = 0; k < SPR_M; k++, z += 2) {
+                    const float z0 = z[0], z1 = z[1];
+                    z[0] = v0 - a * z0;
+                    z[1] = v1 - a * z1;
+                    v0 = a * v0 + c * z0;
+                    v1 = a * v1 + c * z1;
+                }
+                f->rv[g->w] = f16(v0);
+                f->rv[SPR_LEN + g->w] = f16(v1);
+            }
+            g->quiet = (l0 == 0.0f && l1 == 0.0f && !any) ? g->quiet + 1 : 0;
+            g->w = (g->w + 1) & (SPR_LEN - 1);
+            g->in = 0.0f;
+            g->prev[0] = g->out[0];
+            g->prev[1] = g->out[1];
+            g->out[0] = l0 + 0.45f * l1;
+            g->out[1] = l1 + 0.45f * l0;
+            yl = 0.5f * (g->prev[0] + g->out[0]);   /* (between the ticks: a straight line) */
+            yr = 0.5f * (g->prev[1] + g->out[1]);
+        } else {
+            yl = g->out[0];
+            yr = g->out[1];
+        }
+        g->phase ^= 1u;
+        g->tl += tlk * (yl - g->tl);
+        g->tr += tlk * (yr - g->tr);
+        g->th += thk * (g->tl - g->th);
+        g->thr += thk * (g->tr - g->thr);
+        ol[i] += (g->tl - g->th) * SPR_WET;
+        orr[i] += (g->tr - g->thr) * SPR_WET;
+    }
+    for (i = 0; i < 2; i++)
+        g->lp[i] = fm_flush(g->lp[i]), g->hp[i] = fm_flush(g->hp[i]);
+    for (i = 0; i < 2 * SPR_K * SPR_M; i++)   /* (no crawl of tiny numbers once it is still) */
+        f->spr[i] = fm_flush(f->spr[i]);
+    g->tl = fm_flush(g->tl), g->tr = fm_flush(g->tr), g->th = fm_flush(g->th), g->thr = fm_flush(g->thr);
+}
+#endif
 
 /* an SPU mode: the send decimated to 22.05 kHz, a tick of the console's reverb every second sample, its two
  * sides interpolated back; the plate's tone on the return. Its addresses follow the gliding size a block */
@@ -918,6 +1120,10 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
         case FXT_REVERB:
             if (f->mode == RV_PLATE)
                 do_reverb(f, x, out_l + o, out_r + o, m, any, lag);
+#if BLOODCLOT
+            else if (f->mode == RV_SPRING)
+                do_spring(f, x, out_l + o, out_r + o, m, any);
+#endif
             else if (f->mode == RV_LUSH)
                 do_lush(f, x, out_l + o, out_r + o, m, any);
             else
@@ -934,6 +1140,9 @@ int fx_awake(const fxslot_t *f)
     case FXT_DELAY: return f->dquiet < 2 * FX_DLY_LEN;
     case FXT_REVERB:
         return f->mode == RV_PLATE ? f->rquiet < FX_RV_LEN
+#if BLOODCLOT
+             : f->mode == RV_SPRING ? f->sg.clear > 0 || f->sg.quiet < 4 * SPR_LEN || f->sg.crash >= 1e-4f
+#endif
              : f->mode == RV_LUSH ? f->lu.clear > 0 || f->lu.quiet < FX_RV_LEN * 2
              : f->spu.clear > 0 || f->spu.quiet < FX_RV_LEN * 2;
     case FXT_CHORUS: case FXT_LOFI: case FXT_PHASER: return 1;

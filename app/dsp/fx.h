@@ -14,8 +14,15 @@ extern const char *const FXT_NAME[NFXT];
 /* the reverb's modes: the plate (9W9's combs), then the SPU reverbs of the PlayStation (psx-spx's register
  * sets, as in schwung-psxverb): room, studio small / medium / large, hall, half echo, space echo, chaos echo
  * (almost endless), delay (one echo); then lush, Dattorro's plate at 22.05 kHz (saved by number: a new mode at the end) */
+#ifndef BLOODCLOT
+#define BLOODCLOT BOARD_SMK37         /* (dsp/synth.h) */
+#endif
 enum { RV_PLATE, RV_ROOM, RV_STUDIO_S, RV_STUDIO_M, RV_STUDIO_L, RV_HALL, RV_HALF_ECHO, RV_SPACE_ECHO,
-       RV_CHAOS_ECHO, RV_ECHO_ONE, RV_LUSH, NRV };
+       RV_CHAOS_ECHO, RV_ECHO_ONE, RV_LUSH,
+#if BLOODCLOT
+       RV_SPRING,                                  /* the dub box's: a two-spring tank (fx.c do_spring) */
+#endif
+       NRV };
 #define NSPU RV_ECHO_ONE                           /* the SPU modes: RV_ROOM .. RV_ECHO_ONE */
 extern const char *const RV_NAME[NRV];         /* "plate", "room", "studio S", ... */
 /* a track's TP_ENGINE byte names the effect and, for the reverb, its mode: the "pick", 0..NFXPICK-1:
@@ -46,8 +53,12 @@ extern const uint8_t FXT_DEFAULT[NFXT][4];      /* the reverb's row: the plate's
 extern const uint8_t RV_SPU_DEFAULT[4];         /* the SPU modes' */
 extern const uint8_t RV_LUSH_DEFAULT[4];        /* lush's */
 
+#if BLOODCLOT
+#define FX_DLY_LEN 14400              /* the dub box: 0.65 s, the dotted eighth of a slow riddim (75 BPM: 0.6 s) */
+#else
 #define FX_DLY_LEN 11200              /* int16 samples a side, at half rate (22.05 kHz): 0.5 s plus a 128-sample margin
                                        * (the second core's lag, 256 frames at most; the pool's budget) */
+#endif
 #define FX_RV_LEN 32768               /* int16 samples: the reverb's lines (the plate uses 11.4 k of them; an SPU mode at
                                        * x4 up to 32766: the chaos echo's and the delay's 1FFFh x 4) */
 typedef struct fxslot fxslot_t;
@@ -70,6 +81,13 @@ void fx_process(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32
  * those (the lofi and the phaser have no line to hide it in: the engine runs them in time) */
 void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, uint32_t n, int lag);
 int fx_lags(const fxslot_t *f);
+#if BLOODCLOT
+void fx_tape(fxslot_t *f, float bend, int run);             /* the delay as a tape echo, played: its time times 1 + bend
+                                                             * (the tape slows or hurries to it, and the echoes' pitch
+                                                             * with it), run: the repeats feeding on themselves */
+void fx_crash(fxslot_t *f);                                 /* the spring tank kicked (a slot with it: else nothing) */
+extern const uint8_t RV_SPRING_DEFAULT[4];
+#endif
 void fx_clear(fxslot_t *f);                                 /* its lines and states at rest, its settings kept */
 int fx_has(const fxslot_t *f, int pick);                    /* the slot can do this effect (reverb needs its line) */
 int fx_awake(const fxslot_t *f);                            /* the slot works this block: its input heard, or its line

@@ -135,6 +135,16 @@ void engine_throw(int trk, int slot, int amount)
         dub_throw[slot ? 1 : 0][trk] = (uint8_t)(amount < 0 ? 0 : amount > 127 ? 127 : amount);
 }
 int engine_thrown(int trk, int slot) { return trk >= 0 && trk < NTRK ? dub_throw[slot ? 1 : 0][trk] : 0; }
+static volatile float dub_bend;                   /* the echo's tape (fx.h fx_tape): the wheel's bend, FX held's runaway */
+static volatile uint8_t dub_run;
+void engine_echo(int32_t bend, int run)
+{
+    dub_bend = (float)bend * (-0.45f / 8192.0f);   /* (the wheel up: the tape faster, the echoes higher) */
+    dub_run = (uint8_t)(run != 0);
+}
+int engine_runaway(void) { return dub_run; }
+static volatile uint8_t dub_crash;                /* the spring to be kicked at the next block */
+void engine_crash(void) { dub_crash = 1; }
 #endif
 static uint8_t perf_tail[NTRK], perf_mute[NTRK];  /* the drum tracks' punch state (the synth's perf_t is the synth's) */
 static int8_t perf_pan[NTRK];
@@ -900,6 +910,13 @@ static void perf_tick(uint32_t n)
 {
     int t;
     float lfo, vib;
+#if BLOODCLOT
+    fx_tape(FXS(0), dub_bend, dub_run);
+    if (dub_crash) {
+        dub_crash = 0;
+        fx_crash(FXS(1));
+    }
+#endif
     pan_lfo_ph += (float)n * (2.0f / 44100.0f);
     if (pan_lfo_ph >= 1.0f)
         pan_lfo_ph -= 1.0f;

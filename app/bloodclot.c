@@ -5,9 +5,12 @@
  * drops a channel out, the bottom row throws it into the echo while held (PATCH held: into the spring). GLOBE's first
  * page, Mix, is the desk: a speaker and a level a channel, the dropped dark and red, the thrown gold.
  *
- * Milestone 1 (this file): the channels and their starter sounds, a starter riddim in a new project (one drop, a bass
- * line, the skank, the organ's bubble), the desk page, the throws (engine.c engine_throw) and the pads' desk (smk37.c).
- * To come: the siren synth and CHORD, the tape echo and the spring as their own effects, HAND's loop, the boot. */
+ * Milestone 1: the channels and their starter sounds, a starter riddim in a new project (one drop, a bass line, the
+ * skank, the organ's bubble), the desk page, the throws (engine.c engine_throw) and the pads' desk (smk37.c).
+ * 22 Dec 2026: its own horns, voices and hand drums (tools/prep_bloodclot.py), the riddim's horns and Nyabinghi drums;
+ * the sirens (SIRN's presets) and CHORD; the echo a tape's (fx.c), bent by the pitch wheel and run away by FX held;
+ * the spring a tank of its own (fx.c do_spring), kicked by PATCH + FX; the faders' third bank the two of them. To come:
+ * HAND's loop, pages of their own for the echo, the spring and the siren, the boot. */
 #if BLOODCLOT
 
 /* ---- a new project's riddim -------------------------------------------------------------------------------------- */
@@ -75,6 +78,19 @@ static void bc_drums(tpat_t *tp)
         tp->st[i].vel = (uint8_t)(i == 8 ? 112 : i % 4 ? 96 : 72);          /* (the hat's offbeats the louder) */
     }
 }
+/* the horns' answer, four bars: twice on the minor chord at the end of the second bar, and of the fourth, there going
+ * home by the fifth ("horn stab" plays the chord on its key) */
+static void bc_horns(tpat_t *tp)
+{
+    static const uint8_t AT[5][2] = {{22, 57}, {24, 57}, {54, 57}, {56, 57}, {62, 52}};
+    pattern_init(tp);
+    tp->len = 64;
+    for (int i = 0; i < 5; i++) {
+        tp->st[AT[i][0]].note[0] = AT[i][1];
+        tp->st[AT[i][0]].vel = 104;
+        tp->st[AT[i][0]].len = (uint8_t)step_len_code(i == 1 || i == 3 ? 8 : 4);
+    }
+}
 static void bc_riddim(void)
 {
     static const uint8_t AM_LOW[3] = {57, 60, 64}, AM_HIGH[3] = {69, 72, 76};   /* A minor: the skank's, the organ's */
@@ -82,11 +98,15 @@ static void bc_riddim(void)
     bc_melodic(&pats.pat[1][0], BC_BASS);
     bc_chords(&pats.pat[2][0], 0x4444u, AM_LOW, 104, 2);      /* the skank: every "and", half a step long */
     bc_chords(&pats.pat[3][0], 0xAAAAu, AM_HIGH, 84, 1);      /* the bubble: the sixteenths between, soft and short */
+    bc_horns(&pats.pat[4][0]);
+    for (int r = 0; r < NRHYTHM; r++)
+        if (s_eq(RHYTHM[r].name, "nyabinghi"))
+            rhythm_write(7, 0, &RHYTHM[r]);                   /* the hand drums, two bars */
 }
 
 /* a new project's channels: their sounds by name (project.c track_sound_new: the kits the acoustic kit), their sends
  * as a dub mix has them at rest (dry: the throws do the sending), the echo and the spring, the riddim, 75 BPM */
-static const char *const BC_SOUND[NTRK] = {0, "dub bass", "skank", "bubble", "horn stab", "orch hit", "laser", 0};
+static const char *const BC_SOUND[NTRK] = {0, "dub bass", "skank", "bubble", "horn stab", "aah min", "siren", 0};
 static void bc_project(void)
 {
     for (int t = 0; t < NTRK; t++) {
@@ -101,14 +121,19 @@ static void bc_project(void)
         }
         tr->par[TP_SEND1] = (uint8_t)(t == 2 ? 24 : 0);       /* (the skank alone leans on the echo) */
         tr->par[TP_SEND2] = (uint8_t)(t == 2 || t == 3 ? 20 : t == 4 || t == 5 ? 30 : 0);
+        if (t == 6)
+            tr->par[TP_SEND1] = 70, tr->par[TP_SEND2] = 24;   /* (a siren is nothing without its echo) */
     }
-    proj.trk[1].par[TP_LEVEL] = 92;                           /* the bass a little under the kit */
+    kit_put(&proj.trk[7], GKIT_NYABINGHI);                    /* the hand drums */
+    proj.trk[7].par[TP_LEVEL] = 80;                           /* (behind the kit) */
+    proj.trk[4].par[TP_LEVEL] = 92;
+    proj.trk[6].par[TP_LEVEL] = 76;
+    proj.trk[1].par[TP_LEVEL] = 108;                          /* the bass out front, as a dub has it */
     proj.trk[2].par[TP_LEVEL] = 112;                          /* the skank up front */
     proj.trk[3].par[TP_LEVEL] = 96;                           /* the bubble under it */
     set_name(&proj.trk[AUX_FX1], "echo");
     set_name(&proj.trk[AUX_FX2], "spring");
-    /* the echo: a dotted eighth (three sixteenths), long repeats, dark, nothing below about 100 Hz; the spring: the plate,
-     * small and bright (the spring tank itself is to come) */
+    /* the echo: a dotted eighth (three sixteenths), long repeats, dark, nothing below about 100 Hz; the spring tank */
     proj.trk[AUX_FX1].par[TP_ENGINE] = FXT_DELAY;
     proj.trk[AUX_FX1].par[TP_E1] = 88;
     proj.trk[AUX_FX1].par[TP_E1 + 1] = 64;
@@ -116,11 +141,9 @@ static void bc_project(void)
     proj.trk[AUX_FX1].par[TP_E1 + 3] = 58;
     proj.trk[AUX_FX1].par[TP_FENV] = 34;
     proj.trk[AUX_FX1].par[TP_LEVEL] = 114;
-    proj.trk[AUX_FX2].par[TP_ENGINE] = FXT_REVERB + RV_PLATE;
-    proj.trk[AUX_FX2].par[TP_E1] = 58;
-    proj.trk[AUX_FX2].par[TP_E1 + 1] = 30;
-    proj.trk[AUX_FX2].par[TP_E1 + 2] = 70;
-    proj.trk[AUX_FX2].par[TP_E1 + 3] = 56;
+    proj.trk[AUX_FX2].par[TP_ENGINE] = FXT_REVERB + RV_SPRING;
+    for (int k = 0; k < 4; k++)
+        proj.trk[AUX_FX2].par[TP_E1 + k] = RV_SPRING_DEFAULT[k];
     proj.tempo_x10 = 750;
     proj.name[0] = 'D', proj.name[1] = 'U', proj.name[2] = 'B', proj.name[3] = 0;
     bc_riddim();
@@ -133,7 +156,12 @@ static void bc_project(void)
 #define BC_RED RGB(226, 44, 44)                   /* dropped, peaking */
 static const char *const BC_NAME[NTRK] = {"DRUM", "BASS", "SKNK", "ORGN", "HORN", "VOX", "SIRN", "HAND"};
 
+#define BC_SIRN 6                       /* the siren's channel */
+#define BC_RUN_MS 350u                  /* FX held on the desk this long: the echo runs away while it is held */
 static struct {
+    uint8_t sirn;                       /* CHORD held on the desk: the note the siren sounds (0: none) */
+    uint8_t run;                        /* FX held on the desk: the echo's runaway */
+    int32_t bend;                       /* the pitch wheel on the desk: the echo's bend as last sent */
     uint8_t drop_was;                   /* a drop pad held: the channel as it was before (bit: muted) */
     uint8_t drop_held;
     uint32_t drop_t[8];
@@ -244,6 +272,70 @@ static void bc_throw(int ch, int down)
         engine_throw(ch, bc.thr[ch] - 1, 0);
         bc.thr[ch] = 0;
     }
+}
+/* CHORD on the desk (ui.c input): the siren while it is held, whatever channel is selected; elsewhere CHORD opens the
+ * sound's envelope as ever. 1: taken */
+static int bc_siren_key(int down)
+{
+    int kit = is_drum(BC_SIRN);
+    if (!down) {
+        int n = bc.sirn;
+        if (!n)
+            return 0;
+        engine_key(BC_SIRN, n, 0, 0);
+        bc.sirn = 0;
+        return 1;
+    }
+    if (ui.page != P_MIX || daw_on || ui.ask || lst.open || home_held() || is_midi(BC_SIRN))
+        return 0;
+    bc.sirn = (uint8_t)(kit ? 1 : 72);
+    engine_key(BC_SIRN, bc.sirn, 1, 112);
+    say("SIREN", proj.trk[BC_SIRN].name);
+    return 1;
+}
+/* PATCH held + FX on the desk (ui.c input): the spring tank kicked. 1: taken */
+static int bc_crash_key(void)
+{
+    if (ui.page != P_MIX || daw_on || ui.ask || lst.open || !home_held())
+        return 0;
+    engine_crash();
+    ui.btn_used |= 1u << B_HOME;                   /* (PATCH's own job not done when it is let go) */
+    say("CRASH", "the spring");
+    return 1;
+}
+/* every frame (smk37.c lsmk_poll): FX held on the desk runs the echo away; the pitch wheel on the desk bends its tape
+ * (while the siren sounds, by CHORD or by its keys, the wheel is the siren's: lsmk_wheels) */
+static void bc_poll(void)
+{
+    uint32_t m = 1u << B_FX;
+    int held = (plat_buttons() & m) != 0;
+    int32_t b = ui.page == P_MIX && !bc.sirn && sel_trk() != BC_SIRN ? plat_bend() : 0;
+    if (!bc.run && held && ui.page == P_MIX && !(ui.btn_used & m) && (ui.btn & m) && !ui.ask && !lst.open &&
+        plat_ms() - ui.btn_t[B_FX] >= BC_RUN_MS) {
+        bc.run = 1;
+        ui.btn_used |= m;                          /* (its page not opened when it is let go) */
+        say("RUNAWAY", "let go to settle");
+    } else if (bc.run && !held)
+        bc.run = 0;
+    if (b != bc.bend || bc.run != engine_runaway()) {
+        bc.bend = b;
+        engine_echo(b, bc.run);
+    }
+}
+/* the faders' third bank (FADER BANK blinking): the echo's time and repeats, the echo's return, the spring's */
+static void bc_fader(int f, uint32_t v)
+{
+    static const uint8_t P[4] = {TP_E1, TP_E1 + 2, TP_LEVEL, TP_LEVEL};
+    static const char *const NM[4] = {"time", "repeats ", "level ", "level "};
+    static const char *const DIV[8] = {"1/32", "1/32D", "1/16", "1/16D", "1/8", "1/8D", "1/4", "1/2"};
+    char s[24];
+    int t = f == 3 ? AUX_FX2 : AUX_FX1;
+    set_tp(t, P[f], (int)v);
+    if (f == 0)
+        s_cat(s_cat(s_cat(s, NM[0]), " "), fx_pick_type(fx_pick_of(t)) == FXT_DELAY ? DIV[v * 8u >> 7] : "");
+    else
+        s_cat(num_s(v * 100u / 127u, s_cat(s, NM[f])), "%");
+    say(t == AUX_FX2 ? "SPRING" : "ECHO", s);
 }
 static void bc_pads_quiet(void)                    /* the pads' job changes: nothing left held */
 {

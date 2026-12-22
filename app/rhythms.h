@@ -163,6 +163,23 @@ static const rhythm_t RHYTHM[] = {
         "S ........x.......",
         "H o.o.o.o.o.o.o.o.",
      }, 0},
+#if BLOODCLOT
+    /* for the hand drums (tools/gen_kits.py "Nyabinghi": K the thunder, S it damped, H the funde, C the repeater, L its
+     * higher tone, T its slap): the heartbeat alone; then the three together, two bars */
+    {"heartbeat", "Nyabinghi", 16, 0, {        /* 75: the funde's two and two, the thunder on the one and, damped, the three */
+        "K x...............",
+        "S ........x.......",
+        "H x.o.....x.o.....",
+     }, 0},
+    {"nyabinghi", "Nyabinghi", 32, 0, {        /* 75: the repeater talking over the heartbeat */
+        "K o...............o.............g.",
+        "S ........x...............x.......",
+        "H x.o.....x.o.....x.o.....x.o.....",
+        "C ...o..x....o..o...o...x..o.x..oo",
+        "L .....g.......o.......o.......o..",
+        "T ....o.......x.......o.......x.g.",
+     }, 0},
+#endif
 };
 #define NRHYTHM ((int)(sizeof RHYTHM / sizeof RHYTHM[0]))
 
@@ -222,4 +239,39 @@ static int rhythm_kit(const rhythm_t *r)
         if (s_eq(kit_id(k), r->kit))                 /* (by LOOM-8's name: SPIDER shows another) */
             return k;
     return -1;
+}
+/* rhythm rh into pattern pt of the kit track trk: its steps, length and swing, the pattern's locks and its sounds'
+ * velocities cleared for the rhythm's own */
+static void rhythm_write(int trk, int pt, const rhythm_t *rh)
+{
+    tpat_t *tp = &pats.pat[trk][pt];
+    int k, ln[NDRUM];
+    pattern_clear_locks(pats.lane, trk, pt);
+    for (int j = 0; j < NLANE; j++)                /* (the sounds' velocities and tunes: the rhythm's are its own) */
+        if (pats.lane[j].used && pats.lane[j].trk == trk && pats.lane[j].pat == pt && lane_is_note(pats.lane[j].param))
+            lane_clear(pats.lane, j);
+    for (k = 0; k < NDRUM; k++)
+        ln[k] = -2;                                /* (-2: no lane yet; -1: none left, the step's velocity) */
+    for (int i = 0; i < NSTEP; i++) {
+        int vel;
+        uint8_t vk[NDRUM];
+        uint32_t mask = i < rh->len ? rhythm_step(rh, i, proj.trk[trk].par, vk, &vel) : 0u;
+        memset(&tp->st[i], 0, sizeof tp->st[i]);
+        tp->st[i].vel = 100;
+        if (!mask)
+            continue;
+        kit_set(&tp->st[i], mask);
+        tp->st[i].vel = (uint8_t)vel;
+        tp->st[i].nudge = (int8_t)(rh->nudge ? rh_nudge(rh->nudge[i]) : 0);
+        for (k = 0; k < NDRUM; k++)                /* a sound under the step's loudest: its own velocity */
+            if ((mask >> k & 1u) && vk[k] != vel) {
+                if (ln[k] == -2)
+                    ln[k] = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)k));
+                if (ln[k] >= 0)
+                    pats.lane[ln[k]].val[i] = vk[k];
+            }
+    }
+    tp->len = rh->len;
+    tp->lstart = tp->lend = 0;
+    tp->groove = rh->groove;
 }

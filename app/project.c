@@ -419,6 +419,24 @@ static const uint8_t ORDER[NTRK] = {EG_DRUMLINE, EG_MONO, EG_POLY, EG_ACID, EG_F
 static const uint8_t ORDER[NTRK] = {EG_DRUMLINE, EG_KNIT, EG_RAYON, EG_JACQUARD, EG_KNIT, EG_BELLOWS, EG_CANE,
                                     EG_VOILE};
 #endif
+#ifdef GKIT_ACOUSTIC
+static void kit_put(trk_t *tr, int kit)               /* factory kit `kit` (kits.h GKIT) and its name (as ui.c kit_factory) */
+{
+    for (int k = 0; k < DL_NSOUND; k++) {
+        const uint8_t *g = GKIT[kit][k];
+        tr->par[TP_DRUM(k, DP_MODEL)] = g[0];
+        for (int j = 0; j < 4; j++) {
+            tr->par[TP_DRUM(k, DP_K1 + j)] = g[1 + j];
+            tr->par[TP_DRUMX(k, j)] = g[5 + j];
+        }
+        tr->par[TP_DRUM(k, DP_VOLUME)] = g[9];
+        tr->par[TP_DRUM(k, DP_PAN)] = g[10];
+        tr->par[TP_DRUM(k, DP_MODE)] = g[11];
+        tr->par[TP_DRUM(k, DP_DECAY)] = g[12];
+    }
+    set_name(tr, GKIT_NAME[kit]);                     /* (named for its kit, as picking one names it) */
+}
+#endif
 /* track t's sound as a new project has it (ORDER): the engine, its preset (the kit: the default kit), the name */
 static void track_sound_new(trk_t *tr, int t)
 {
@@ -431,26 +449,12 @@ static void track_sound_new(trk_t *tr, int t)
             for (j = 0; j < DP_N; j++)
                 tr->par[TP_DRUM(k, j)] = DL_DEFAULT_KIT[k][j];
         }
-#ifdef GKIT_ACOUSTIC
-        for (k = 0; k < DL_NSOUND; k++) {             /* SPIDER: the acoustic kit (as ui.c kit_factory) */
-            const uint8_t *g = GKIT[GKIT_ACOUSTIC][k];
-            tr->par[TP_DRUM(k, DP_MODEL)] = g[0];
-            for (int j = 0; j < 4; j++) {
-                tr->par[TP_DRUM(k, DP_K1 + j)] = g[1 + j];
-                tr->par[TP_DRUMX(k, j)] = g[5 + j];
-            }
-            tr->par[TP_DRUM(k, DP_VOLUME)] = g[9];
-            tr->par[TP_DRUM(k, DP_PAN)] = g[10];
-            tr->par[TP_DRUM(k, DP_MODE)] = g[11];
-            tr->par[TP_DRUM(k, DP_DECAY)] = g[12];
-        }
-#endif
         tr->par[TP_A] = 0;                            /* the track-wide drum envelope, neutral (drumline.c): */
         tr->par[TP_D] = 0;                            /* funk 0, attack 0, random 0, length 64 */
         tr->par[TP_S] = 0;
         tr->par[TP_R] = 64;
 #ifdef GKIT_ACOUSTIC
-        set_name(tr, GKIT_NAME[GKIT_ACOUSTIC]);       /* (named for its kit, as picking one names it) */
+        kit_put(tr, GKIT_ACOUSTIC);                   /* SPIDER: the acoustic kit */
 #else
         set_name(tr, "kit");
 #endif

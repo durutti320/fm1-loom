@@ -144,6 +144,10 @@ static int lsmk_daw_frame(void);
 static int lsmk_nr_release(uint32_t held_ms);
 static int lsmk_nr_lit(void);
 static int lsmk_arp_release(uint32_t held_ms);   /* ARP tapped: the player on / off (1: taken) */
+#if BLOODCLOT
+static int bc_siren_key(int down);               /* (bloodclot.c: CHORD on the desk) */
+static int bc_crash_key(void);                   /* (PATCH + FX on it) */
+#endif
 static int lsmk_sus_off(int trk, int note);      /* the pedal's SUSTAIN: a key's note-off held (1) */
 static void lsmk_sus_on(int trk, int note);
 static void lsmk_pd_step(int d);
@@ -3356,42 +3360,14 @@ static void act_kit(int k)
  * factory kit it was written for first (the rim, ride, crash found in the kit it plays) */
 static void act_rhythm(int r, int with_kit)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), k, ln[NDRUM];
+    int trk = sel_trk(), pt = cur_pat(trk), k;
     const rhythm_t *rh = &RHYTHM[r % NRHYTHM];
-    tpat_t *tp = tpat(trk);
     if (!is_drum(trk))
         return;
     if (with_kit && (k = rhythm_kit(rh)) >= 0)
         act_kit(k);
     undo_keep();
-    pattern_clear_locks(pats.lane, trk, pt);
-    for (int j = 0; j < NLANE; j++)                /* (the sounds' velocities and tunes: the rhythm's are its own) */
-        if (pats.lane[j].used && pats.lane[j].trk == trk && pats.lane[j].pat == pt && lane_is_note(pats.lane[j].param))
-            lane_clear(pats.lane, j);
-    for (k = 0; k < NDRUM; k++)
-        ln[k] = -2;                                /* (-2: no lane yet; -1: none left, the step's velocity) */
-    for (int i = 0; i < NSTEP; i++) {
-        int vel;
-        uint8_t vk[NDRUM];
-        uint32_t mask = i < rh->len ? rhythm_step(rh, i, proj.trk[trk].par, vk, &vel) : 0u;
-        memset(&tp->st[i], 0, sizeof tp->st[i]);
-        tp->st[i].vel = 100;
-        if (!mask)
-            continue;
-        kit_set(&tp->st[i], mask);
-        tp->st[i].vel = (uint8_t)vel;
-        tp->st[i].nudge = (int8_t)(rh->nudge ? rh_nudge(rh->nudge[i]) : 0);
-        for (k = 0; k < NDRUM; k++)                /* a sound under the step's loudest: its own velocity */
-            if ((mask >> k & 1u) && vk[k] != vel) {
-                if (ln[k] == -2)
-                    ln[k] = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)k));
-                if (ln[k] >= 0)
-                    pats.lane[ln[k]].val[i] = vk[k];
-            }
-    }
-    tp->len = rh->len;
-    tp->lstart = tp->lend = 0;
-    tp->groove = rh->groove;
+    rhythm_write(trk, pt, rh);
     mark_dirty();
     say("RHYTHM", rh->name);
 }
@@ -4142,6 +4118,13 @@ static void input(void)
                 continue;
             }
 #endif
+#if BLOODCLOT
+            if ((i == B_ENV && bc_siren_key(1)) || (i == B_FX && bc_crash_key())) {   /* (the desk: CHORD is the
+                                                    * siren, PATCH + FX kicks the spring: bloodclot.c) */
+                ui.btn_used |= m;
+                continue;
+            }
+#endif
             if (i == B_REC && playing() && !ui.ask) {
                 rec_down();
                 continue;
@@ -4159,6 +4142,10 @@ static void input(void)
                 rec_up();
                 continue;
             }
+#if BLOODCLOT
+            if (i == B_ENV && bc_siren_key(0))
+                continue;
+#endif
 #if BOARD_SMK37
             if (i == B_LFO && !(ui.btn_used & m) && lsmk_nr_release(plat_ms() - ui.btn_t[i]))
                 continue;                           /* (NOTE REPEAT tapped: note repeat on / off; held: LFO, below) */

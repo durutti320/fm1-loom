@@ -122,6 +122,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   stick; the SMK-37 build only) is cut from Versilian Studios' VCSL (github.com/sgossner/VCSL), CC0 1.0, by way of
   SLOOP (github.com/isod89/sloop-fm1, `assets/samples-cc0/KIT`), by `tools/prep_acoustic.py`;
   `app/samples/acoustic/ATTRIBUTION.txt` names each source file.
+- BLOODCLOT's samples (`app/samples/bloodclot/`; the SMK-37 build of the `bloodclot` branch only) are made by
+  `tools/prep_bloodclot.py` from: Versilian Studios' VSCO 2 CE and VCSL (horns, saxophone, bass drum, vibraslap), and
+  Karoryfer Samples' Gogodze Phu Vol I (bobobo drums), the vowel of Hadzi-Fia (sfzinstruments/legato_vocal_tutorial) and 272
+  Merry Orks (a shout), all CC0 1.0; and one word spoken by Dentonius on Wikimedia Commons (`prekeh.wav`), CC BY-SA 4.0,
+  adapted here (cut, evened out, filtered) and used in this firmware under GPL-3.0-only, a licence CC BY-SA 4.0 is one-way
+  compatible with; the WAV file itself stays CC BY-SA 4.0. `app/samples/bloodclot/ATTRIBUTION.txt` names
+  every source file.
 - The reverb's PlayStation modes come from schwung-psxverb, and
   knit's unison from NuSaw (Copyright (c) 2026 Charles Vestal), under the MIT License:
 

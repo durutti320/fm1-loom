@@ -64,6 +64,9 @@ void engine_panic(void);
 void engine_throw(int trk, int slot, int amount);       /* BLOODCLOT: channel trk's send to FX I (slot 0) / FX II (1) raised
                                                           * by amount (0..127; 0: as its own send has it) */
 int engine_thrown(int trk, int slot);
+void engine_echo(int32_t bend, int run);                 /* the echo's tape: bent by a wheel (-8192..8191), run: runaway */
+int engine_runaway(void);
+void engine_crash(void);                                 /* the spring tank kicked */
 #endif
 void engine_bend(int trk, int32_t v);                    /* a panel's pitch wheel, -8192..8191 (the SMK-37's) */
 void engine_repeat(int trk, int key, int on, int vel);   /* note repeat: kit key 1..11 of trk held / let go (seq.h) */

@@ -127,21 +127,48 @@ ACOUSTIC = [("ac kick", "kick.wav"), ("ac snare", "snare.wav"), ("ac hat", "hat.
             ("ac clap", "clap.wav"), ("ac tom lo", "tom_lo.wav"), ("ac tom hi", "tom_hi.wav"), ("ac conga", "conga.wav"),
             ("ac shaker", "shaker.wav"), ("ac crash", "crash.wav"), ("ac rim", "rim.wav")]
 XTRA_BUDGET = 44 * 1024                              # B: what the acoustic kit may take of SPIDER's image
+# BLOODCLOT (the SMK-37 build of the branch with app/bloodclot.c): its own samples (app/samples/bloodclot/,
+# tools/prep_bloodclot.py): the horns, the trio and a vibraslap in the places of seven of LOOM-8's it has no use for
+# (the places kept: projects name samples by number), the words, the shout and the hand drums after the acoustic kit:
+# name on the screen, file, root
+DUB = SMK and (Path(__file__).resolve().parents[1] / "app" / "bloodclot.c").exists()
+DUB_PLACES = {"strings": ("horns min", "horns_min.wav", 60), "brass": ("horns", "horns.wav", 60),
+              "flute": ("horns maj", "horns_maj.wav", 60), "orch hit": ("horn fall", "horn_fall.wav", 60),
+              "upright": ("aah min", "aah_min.wav", 52), "sweep": ("aah maj", "aah_maj.wav", 52),
+              "vinyl": ("vibraslap", "vibraslap.wav", 60)}
+DUB_XTRA = [("hey", "hey.wav", 60), ("prekeh", "prekeh.wav", 60),
+            ("thunder", "thunder.wav", 60), ("thunder dmp", "thunder_dmp.wav", 60), ("funde", "funde.wav", 60),
+            ("funde dmp", "funde_dmp.wav", 60), ("repeater", "repeater.wav", 60), ("rep slap", "rep_slap.wav", 60)]
+if DUB:
+    XTRA_BUDGET += 30 * 1024
+else:
+    DUB_PLACES, DUB_XTRA = {}, []
 
 
 def xtra():
     """the built-in samples after the user slots (SPIDER: the acoustic kit; the FM-1: none), as build()'s rows"""
     out = []
-    for name, f in ACOUSTIC if SMK else []:
-        sr, x, _ = sio.read_any_wav(SAMPLE_DIR / "acoustic" / f)
-        out.append((name, sio.to_int16(sio.emphasis(x)), 60, None, 0, sr))
+    for name, f, root in [(n, "acoustic/" + f, 60) for n, f in ACOUSTIC if SMK] + [
+            (n, "bloodclot/" + f, r) for n, f, r in DUB_XTRA]:
+        sr, x, loop = sio.read_any_wav(SAMPLE_DIR / f)
+        out.append((name, sio.to_int16(sio.emphasis(x)), root, loop and (loop[0], loop[1] + 1), 0, sr))
     return out
 
 
 def names():
     """the factory bank's names, in its order"""
-    return ([d[0] for d in DRUMS] + [n for n, _ in SAMPLES] + [i[0] for i in INSTRUMENTS] + [m[0] for m in MADE_AFTER] +
-            [r[0] for r in RECORDINGS])
+    return [DUB_PLACES.get(n, (n,))[0] for n in
+            [d[0] for d in DRUMS] + [n for n, _ in SAMPLES] + [i[0] for i in INSTRUMENTS] + [m[0] for m in MADE_AFTER] +
+            [r[0] for r in RECORDINGS]]
+
+
+def placed(row):
+    """a row of build(), or what BLOODCLOT has in its place"""
+    if row[0] not in DUB_PLACES:
+        return row
+    name, f, root = DUB_PLACES[row[0]]
+    sr, x, loop = sio.read_any_wav(SAMPLE_DIR / "bloodclot" / f)
+    return (name, sio.to_int16(sio.emphasis(x)), root, loop and (loop[0], loop[1] + 1), 0, sr)
 
 
 def made(name, fn, rate):
@@ -170,7 +197,7 @@ def build():
             loop = loop and (loop[0] * rate // sr, loop[1] * rate // sr)
         out.append((name, sio.to_int16(sio.emphasis(x)), root, loop and (loop[0], loop[1] + 1), 0, rate))
     out += [made(name, fn, rate) for name, fn, rate in MADE_AFTER]
-    return out
+    return [placed(r) for r in out]
 
 
 def breaks():
@@ -269,11 +296,12 @@ def main():
     xadp, xck, xrows = bytearray(), [], []
     for name, s, root, loop, bars, rate in xtra():
         adp, ck = sio.ima_encode(s)
-        xrows.append((name, len(xadp), len(xck), len(s), rate))
+        xrows.append((name, len(xadp), len(xck), len(s), *(loop or (0, 0)), root, rate))
         xadp += adp
         xck += ck
     if len(xadp) + 4 * len(xck) > XTRA_BUDGET:
-        sys.exit(f"gen_samples: the acoustic kit {len(xadp) + 4 * len(xck)} B, over its {XTRA_BUDGET // 1024} KB")
+        sys.exit(f"gen_samples: the samples after the user slots {len(xadp) + 4 * len(xck)} B, over their "
+                 f"{XTRA_BUDGET // 1024} KB")
     lines.append(f"#define SMP_NXTRA {len(xrows)}   /* built-in samples after the user slots (SPIDER: its acoustic kit) */")
     if xrows:
         lines.append(f"static const uint8_t SMP_XTRA_ADP[{len(xadp)}] = {{")
@@ -284,11 +312,11 @@ def main():
         for i in range(0, len(xck), 8):
             lines.append("    " + ", ".join(f"0x{c:08X}u" for c in xck[i:i + 8]) + ",")
         lines.append("};")
-        lines.append("/* name, ADPCM offset, checkpoint index, samples, rate */")
-        lines.append("static const struct { const char *name; uint32_t adp, ck, n; uint16_t rate; } "
+        lines.append("/* name, ADPCM offset, checkpoint index, samples, loop start, loop end (0: none), root, rate */")
+        lines.append("static const struct { const char *name; uint32_t adp, ck, n, ls, le; uint8_t root; uint16_t rate; } "
                      "SMP_XTRA[SMP_NXTRA] = {")
-        for name, a, c, n, rate in xrows:
-            lines.append(f'    {{"{name}", {a}u, {c}u, {n}u, {rate}}},')
+        for name, a, c, n, ls, le, root, rate in xrows:
+            lines.append(f'    {{"{name}", {a}u, {c}u, {n}u, {ls}u, {le}u, {root}, {rate}}},')
         lines.append("};")
     Path(sys.argv[1]).parent.mkdir(parents=True, exist_ok=True)
     Path(sys.argv[1]).write_text("\n".join(lines) + "\n")

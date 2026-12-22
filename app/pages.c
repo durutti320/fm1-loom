@@ -4137,8 +4137,13 @@ static void draw_weave_steps(void)
         cv_text(x + 4, y + ST_NUM, &FONT_XS, n, bg == K_NOW ? K_BG : K_DIM);
         if (m) {                                     /* the first track woven, and how many more */
             int first = __builtin_ctz(m), more = __builtin_popcount(m) - 1;
+#if BLOODCLOT
+            text_c(x + ST_MID, y + ST_L1, &FONT_XS, first < NTRK ? BC_SHORT[first] : first == AUX_BRAIN ? "CO" : "TH",
+                   bg == K_NOW ? K_BG : K_TEXT);
+#else
             text_c(x + ST_MID, y + ST_L1, &FONT_XS, first < NTRK ? TRACK_NAME[first] : first == AUX_BRAIN ? "CO" : "TH",
                    bg == K_NOW ? K_BG : K_TEXT);
+#endif
             if (more > 0) {
                 num_s((uint32_t)more, s_cat(t, "+"));
                 text_c(x + ST_MID, y + ST_L2, &FONT_XS, t, bg == K_NOW ? K_BG : K_DIM);
@@ -6745,7 +6750,11 @@ static void draw_weave_play(void)
             if (t == f - 1)
                 num_s((uint32_t)wv_pat(t) + 1u, s_cat(wt, "+P"));
             else
+#if BLOODCLOT
+                num_s((uint32_t)wv_pat(t) + 1u, s_cat(s_cat(s_cat(wt, "+"), BC_SHORT[(f - 1) % NTRK]), " P"));
+#else
                 num_s((uint32_t)wv_pat(t) + 1u, s_cat(s_cat(s_cat(wt, "+"), TRACK_NAME[f - 1]), " P"));
+#endif
             text_c(x + 21, LY(y + 18, y + 17), F_CAP, wt, lit ? K_BG : K_DIM);
             if (!LARGE)
                 text_c(x + 21, y + 29, &FONT_XS, WEAVE_NAME[wv_rule(t)], lit ? K_BG : K_DIM);

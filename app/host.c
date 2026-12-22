@@ -431,6 +431,13 @@ int app_expect(const char *what, int *got)
         *got = 0;
         for (int t = 0; t < NTRK; t++)
             *got |= (engine_thrown(t, 0) ? 1 << t : 0) | (engine_thrown(t, 1) ? 256 << t : 0);
+    } else if (!strcmp(what, "runaway"))            /* the echo feeding on itself (FX held on the desk) */
+        *got = engine_runaway();
+    else if (!strcmp(what, "echobend"))             /* the echo's tape bent by the wheel */
+        *got = bc.bend != 0;
+    else if (!strncmp(what, "patlen", 6) && strchr(what, '.')) {   /* patlenT.P: pattern P of track T's length */
+        const tpat_t *tp = pat_of(atoi(what + 6), atoi(strchr(what, '.') + 1));
+        *got = tp ? tp->len : 0;
     }
 #endif
     else if (!strncmp(what, "epar", 4) && strchr(what, '.')) {   /* eparT.P: the engine's own value of a parameter

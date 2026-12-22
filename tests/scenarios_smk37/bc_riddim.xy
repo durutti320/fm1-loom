@@ -1,0 +1,18 @@
+# BLOODCLOT (22 Dec 2026): a new project's riddim: the hand drums on their own kit with the Nyabinghi rhythm (two bars),
+# the horns' answer (four), VOX and SIRN there to be played; the kit list has the hand drums and the box of effects
+wait 300
+listen
+expect par5.engine 6
+expect note 5 1 23 57
+expect note 5 1 25 57
+expect note 5 1 63 52
+expect patlen5.1 64
+expect patlen8.1 32
+expect trigs8.1 3
+shot bc_new
+tap PLAY
+wait 6500
+expect playing 1
+tap PLAY
+wait 200
+roundtrip
