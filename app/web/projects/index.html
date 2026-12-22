@@ -180,7 +180,8 @@ const SP = (() => {
       const c = h[NAME_AT + i];
       name += c >= 0x20 && c < 0x7F ? String.fromCharCode(c) : "?";
     }
-    return { empty: false, ok: true, name, bpm: u16(h, TEMPO_AT) / 10, count: u32(h, COUNT_AT), bytes, format: u32(h, 4) };
+    const format = u32(h, 4), fw = format & 0x40 ? "BLOODCLOT" : format & 0x80 ? "SPIDER" : "LOOM";   // (app/project.c FMT_DUB, FMT_SIX)
+    return { empty: false, ok: true, name, bpm: u16(h, TEMPO_AT) / 10, count: u32(h, COUNT_AT), bytes, format, fw };
   }
   // a name as the settings hold it: printable ASCII, 11 characters at most
   const cleanName = (s) => Array.from(String(s)).filter((c) => c >= " " && c < "\x7F").join("").trim().slice(0, NAME_LEN - 1);
@@ -334,8 +335,10 @@ function slotCard(s) {
     // (no redraw here: a click on a button that ended the typing must still land on that button)
     name.addEventListener("change", () => { state.slots[s] = SP.rename(state.slots[s], name.value); name.value = SP.info(state.slots[s]).name; mark(); });
     card.append(name);
-    const opens = i.count >= other.count ? " · opens at power-on" : "";
-    card.append(el("div", { className: "facts", textContent: `${i.bpm.toFixed(i.bpm % 1 ? 1 : 0)} BPM · ${kb(i.bytes)}${opens}` }));
+    // (a firmware opens the last of its own at power-on, and leaves another's alone)
+    const mixed = !other.empty && other.ok && other.fw !== i.fw;
+    const opens = mixed ? ` · opens at power-on in ${i.fw}` : i.count >= other.count ? " · opens at power-on" : "";
+    card.append(el("div", { className: "facts", textContent: `${i.fw} · ${i.bpm.toFixed(i.bpm % 1 ? 1 : 0)} BPM · ${kb(i.bytes)}${opens}` }));
     act("Save as a file", () => download(SP.toFile(state.slots[s], PB.crc32), SP.fileName(SP.info(state.slots[s]).name, `spider-slot-${s + 1}`)));
     act("Copy to the library", () => libAdd(state.slots[s], `Slot ${s + 1}`));
   }
@@ -360,7 +363,7 @@ function renderLib() {
     const i = slot ? SP.info(slot) : null;
     const row = el("div", { className: "ent" });
     row.append(el("span", { className: "nm", textContent: e.name }),
-               el("span", { className: "facts", textContent: i ? `${i.bpm.toFixed(i.bpm % 1 ? 1 : 0)} BPM · ${kb(i.bytes)} · ${e.when || ""}` : "damaged" }));
+               el("span", { className: "facts", textContent: i ? `${i.fw} · ${i.bpm.toFixed(i.bpm % 1 ? 1 : 0)} BPM · ${kb(i.bytes)} · ${e.when || ""}` : "damaged" }));
     const acts = el("span", { className: "acts" });
     const act = (label, fn, off = false) => { const b = el("button", { className: "link", type: "button", textContent: label, disabled: off || busy }); b.addEventListener("click", fn); acts.append(b); };
     for (let s = 0; s < SP.NSLOT; s++) act(`Put in slot ${s + 1}`, () => { state.slots[s] = SP.rename(SP.copySlot(slot), e.name); render(); }, !slot || !state);

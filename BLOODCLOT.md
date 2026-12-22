@@ -5,8 +5,10 @@ a mixing desk with eight channels: build a riddim as on SPIDER, then dub it live
 into the echo. Everything not named here works as on SPIDER ([SMK37.md](SMK37.md)).
 
 Beta: it has run in the simulator and the browser emulator, not yet on a keyboard. Back up first (SPIDER's backup page). It
-keeps eight channels where SPIDER has six tracks, so it leaves SPIDER's projects alone: a slot with one opens as a new
-project and is not written over until BT asks where to save.
+shares the keyboard's two project slots with SPIDER and leaves SPIDER's projects alone (it has eight channels where SPIDER
+has six tracks): the starter riddim takes a free slot, and with both taken the screen says NO FREE SLOT and BT asks before it
+replaces one. SPIDER leaves BLOODCLOT's alone the same way. Copy the ones you want to keep to the projects page's library
+first.
 
 ## The desk (GLOBE's first page, and what it starts on)
 

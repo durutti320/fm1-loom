@@ -68,6 +68,11 @@ static const uint8_t OLD_OCT[25] = {15, 11, 7, 14, 10, 6, 13, 9, 5, 12, 8, 4, 0,
 typedef char settings_head_fits[(SET_HDR + 4u + 64u <= PLAT_STORE_MAX && SET_OLD == 3804u) ? 1 : -1];   /* (format 14's size) */
 #endif
 typedef char trk_layout[(offsetof(trk_t, name) == NTP && sizeof(trk_t) == NTP + NAME_LEN + 4u) ? 1 : -1];
+/* whose project it is: SPIDER's six tracks and BLOODCLOT's dub desk flag their format; LOOM-8's and LOOM-SMK's are
+ * plain. A slot is one flash on one keyboard, whichever firmware runs: each opens its own and leaves the others' alone
+ * (project_exists 2, project_whose) */
+#define FMT_SIX 0x80u
+#define FMT_DUB 0x40u
 #if NTRK == 6
 /* SPIDER's six tracks (18 Nov 2026). Its projects say so: the format | FMT_SIX (the magic LOOM-8's, so LOOM-SMK finds
  * another format's project there and leaves the slot alone). A project of LOOM-8's eight (LOOM-SMK's, or SPIDER's
@@ -75,7 +80,6 @@ typedef char trk_layout[(offsetof(trk_t, name) == NTP && sizeof(trk_t) == NTP + 
  * (a scene's or WEAVE's bits, the conductor's follow and link, a pump listening to one) let go of them, the rest
  * moved down two. Its settings and patterns unpack into the screen's canvas (idle while it loads: the screen draws
  * again after), their tracks then copied into place. Saved again, it is a six-track project */
-#define FMT_SIX 0x80u
 #define N8_ALL (NALLTRK + 2)                          /* (the eight's: 8 + conductor, throws, FX I, FX II, WEAVE) */
 #define N8_SEQT (NSEQT + 2)
 typedef struct {
@@ -221,9 +225,16 @@ static void pats_from8(const uint8_t *s)
             ln->trk = (uint8_t)map8(ln->trk);
     }
 }
+#define FMT_MINE FMT_SIX
 #define FORMAT_OK(f) (((f) & ~FMT_SIX) >= 19u && ((f) & ~FMT_SIX) <= PROJ_FORMAT)   /* (SPIDER: its own, the eight's
                                                    * 19 and 20; LOOM-8's older ones open in LOOM-SMK, saved there) */
+#elif BLOODCLOT
+/* BLOODCLOT's eight channels are its desk's, not LOOM-8's tracks: it opens its own projects only (first saved as format
+ * 20), flagged FMT_DUB so SPIDER on the same keyboard does not take one for LOOM's eight and make it six */
+#define FMT_MINE FMT_DUB
+#define FORMAT_OK(f) (((f) & ~FMT_DUB) >= 20u && ((f) & ~FMT_DUB) <= PROJ_FORMAT && ((f) & FMT_DUB))
 #else
+#define FMT_MINE 0u
 #define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 #endif
 typedef char preset_packed[(sizeof(user_preset_t) == NAME_LEN + 2u + NTP_SOUND) ? 1 : -1];   /* (no padding) */
@@ -585,8 +596,13 @@ static void keys_fix(uint8_t *p, int dev)
 static int settings_valid(settings_t *s)
 {
     int t, k;
+#if BLOODCLOT
+    if (s->magic != PROJ_MAGIC || !FORMAT_OK(s->format | FMT_DUB))   /* (in RAM the bare number: settings_unpack) */
+        return 0;
+#else
     if (s->magic != PROJ_MAGIC || !FORMAT_OK(s->format))
         return 0;
+#endif
     /* a stray value is mended, not a reason to lose the project (what came whole is a project): until 22 Dec 2026 one
      * saved while a MIDI clock ran under 40 or over 300 BPM (a DAW starting or stopping) had such a tempo, and came
      * back as a new project with its patterns: such a slot opens again now */
@@ -999,6 +1015,8 @@ static int settings_pack(void)
     put32(io_buf + SET_HDR, o.fill - SET_HDR - 4u);
 #if NTRK == 6
     put32(io_buf + 4, proj.format | FMT_SIX);         /* (SPIDER's six) */
+#elif BLOODCLOT
+    put32(io_buf + 4, proj.format | FMT_DUB);
 #endif
     return (int)o.fill;
 }
@@ -1050,6 +1068,11 @@ static int settings_unpack(int n)
         return lz_decompress(&src, (uint8_t *)proj.trk, (uint32_t)sizeof proj.trk) ? -1 : 0;
     }
 #endif
+#if BLOODCLOT
+    if (!FORMAT_OK(fmt))
+        return -1;
+    fmt &= ~FMT_DUB;
+#endif
     if (fmt >= 15u && fmt <= PROJ_FORMAT) {
         set_in_t in = {io_buf + SET_HDR + 4u, get32(io_buf + SET_HDR)};
         lz_src_t src = {set_get, &in};
@@ -1057,6 +1080,7 @@ static int settings_unpack(int n)
             return -1;
         for (i = 0; i < SET_HDR; i++)
             ((uint8_t *)&proj)[i] = io_buf[i];
+        proj.format = fmt;                            /* (without BLOODCLOT's flag) */
         uint32_t ntp = fmt >= 19u ? (uint32_t)NTP : fmt >= 16u ? NTP18 : NTP15, tl = ntp + NAME_LEN + 4u;
         if (fmt >= 19u)
             return lz_decompress(&src, (uint8_t *)proj.trk, (uint32_t)sizeof proj.trk) ? -1 : 0;
@@ -1353,13 +1377,44 @@ int project_touch(int slot)                       /* (only the settings change: 
     return n < 0 || save_buf(OBJ_PROJ(slot, 0), (uint32_t)n) < 0 ? -1 : 0;
 }
 
+/* what a slot holds: 0 nothing, 1 a project this firmware opens, 2 one it does not (another firmware's on the same
+ * keyboard, a format it does not know): never "empty", so SAVE TO asks before it writes over it and NEW PROJECT does
+ * not take its slot (22 Dec 2026) */
 int project_exists(int slot)
 {
     int n;
     if (slot < 0 || slot >= NPROJ)
         return 0;
     n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, 8);
-    return n >= 8 && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
+    return n < 8 || get32(io_buf) != PROJ_MAGIC ? 0 : FORMAT_OK(get32(io_buf + 4)) ? 1 : 2;
+}
+const char *project_whose(int slot)               /* whose, for a slot project_exists says 2 of; else 0 */
+{
+    uint32_t f;
+    if (project_exists(slot) != 2)
+        return 0;
+    f = get32(io_buf + 4) & (FMT_SIX | FMT_DUB);
+    return f == FMT_MINE ? "newer" : f == FMT_DUB ? "BLOODCLOT" : f == FMT_SIX ? "SPIDER" : "LOOM";
+}
+int project_free_slot(void)                       /* the first slot with nothing in it, else PROJ_NOSLOT */
+{
+    for (int s = 0; s < NPROJ; s++)
+        if (!project_exists(s))
+            return s;
+    return PROJ_NOSLOT;
+}
+/* power-on's, and after a restore: the slot used last. It holds another firmware's project (this one has none saved
+ * yet): the first free slot is the new project's, else it has none, and SAVE asks */
+int project_open_last(void)
+{
+    int rc = project_load(project_last_slot());
+    if (proj_slot >= NPROJ
+#if BOARD_SMK37
+        && !proj_load_why                             /* (patterns that did not load: no slot, project_load) */
+#endif
+    )
+        proj_slot = (uint8_t)project_free_slot();
+    return rc;
 }
 
 int presets_load(void)

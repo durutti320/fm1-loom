@@ -522,6 +522,10 @@ int app_expect(const char *what, int *got)
         *got = ui_dirty();
     else if (!strcmp(what, "ask"))
         *got = ui_asking();
+    else if (!strcmp(what, "slot"))                 /* the slot open, from 1 (0: none, so nothing is autosaved) */
+        *got = proj_slot < NPROJ ? proj_slot + 1 : 0;
+    else if (!strcmp(what, "holds1") || !strcmp(what, "holds2"))   /* a slot: 0 empty, 1 this firmware's, 2 another's */
+        *got = project_exists(what[5] - '1');
     else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
         *got = project_mem_pct();
     else if (!strcmp(what, "tempo"))
@@ -1840,6 +1844,17 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         memset(proj.trk[t].name, 0, NAME_LEN);
         for (int i = 0; c[i] && i < NAME_LEN - 1; i++)
             proj.trk[t].name[i] = c[i] == '_' ? ' ' : c[i];
+    }
+    else if (!strcmp(cmd, "foreign")) {            /* foreign SLOT FLAGS: the project saved there marked another firmware's
+                                                    * (its format's flags: 0x40 BLOODCLOT, 0x80 SPIDER, 0 LOOM's) */
+        static uint8_t o[4096];
+        int slot = atoi(a) - 1, n = slot < 0 || slot >= NPROJ ? 0 : plat_store_load(OBJ_PROJ(slot, 0), o, sizeof o);
+        if (n < 8 || get32(o) != PROJ_MAGIC)
+            host_die("foreign: no project in slot", a);
+        o[4] = (uint8_t)((o[4] & 0x3Fu) | (uint32_t)strtoul(b, 0, 0));
+        if (plat_store_save(OBJ_PROJ(slot, 0), o, (uint32_t)n) != 0)
+            host_die("foreign: not saved, slot", a);
+        memset(stored_known, 0, sizeof stored_known);
     }
     else if (!strcmp(cmd, "projsave")) {           /* projsave SLOT [NAME]: saved into slot 1..3 (as SAVE there) */
         int slot = atoi(a) - 1;

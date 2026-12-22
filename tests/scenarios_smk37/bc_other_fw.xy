@@ -1,0 +1,65 @@
+# BLOODCLOT on a keyboard that had SPIDER (22 Dec 2026): SPIDER's projects (here a save flagged as its six tracks) are left
+# alone. With slot 2 free the starter riddim has it; with both taken it has none, says so, and SAVE asks before it
+# replaces one. Its own come back as they were
+press HOME
+turn SELECT 5
+release HOME
+wait 200
+expect tempo 85
+projsave 1 RUDE
+expect holds1 1
+reboot
+wait 3000
+expect tempo 85
+expect slot 1
+expect dirty 0
+roundtrip
+foreign 1 0x80
+expect holds1 2
+expect holds2 0
+reboot
+wait 3000
+expect tempo 75
+expect slot 2
+press HOME
+turn SELECT 3
+release HOME
+wait 8000
+expect dirty 0
+expect holds1 2
+expect holds2 1
+foreign 2 0x80
+listen
+reboot
+wait 3000
+said NO FREE SLOT
+expect slot 0
+listen
+press HOME
+turn SELECT 3
+release HOME
+wait 8000
+said NOT SAVED YET
+expect dirty 1
+expect holds1 2
+expect holds2 2
+listen
+tap SAVE
+wait 200
+said REPLACE SPIDER PROJECT 1
+expect ask 1
+tap HOME
+wait 200
+expect ask 0
+expect holds1 2
+tap SAVE
+wait 200
+tap SEL
+wait 500
+expect holds1 1
+expect holds2 2
+expect slot 1
+expect dirty 0
+# LOOM-SMK's (no flag) likewise
+foreign 1 0
+expect holds1 2

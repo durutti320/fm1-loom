@@ -3223,6 +3223,8 @@ static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", 
         s_cat(e, " (open)");
     else if (!project_exists(slot))
         s_cat(e, " (empty)");
+    else if (project_whose(slot))                /* (another firmware's, on the same keyboard) */
+        s_cat(s_cat(s_cat(e, " ("), project_whose(slot)), ")");
 }
 /* the kits (a kit track's SELECT list): the factory kits (Loom, then tools/gen_kits.py's), then the
  * user's (project.c user_kit_name) */
@@ -5725,7 +5727,8 @@ static void draw_key_filter(void)
         if (p[DP_DRIVE])
             e = s_cat(e, ", driven");
         if (p[DP_FENV] != 64)
-            s_cat(e, p[DP_FENV] > 64 ? ", the envelope opens it" : ", the envelope closes it");
+            s_cat(e, LOOKC ? (p[DP_FENV] > 64 ? ", env opens it" : ", env closes it")
+                           : p[DP_FENV] > 64 ? ", the envelope opens it" : ", the envelope closes it");
     }
     text_fit(x0, y0 + hh + 3, &FONT_XS, t, w, K_DIM);
     cv_blit(0, MAIN_Y);
@@ -6094,9 +6097,13 @@ static void draw_players(void)
                 if (ch && pl == PL_STRUM)            /* the chord a key strums: a dot under each of its notes */
                     cv_round(wx[k] + (blk ? 2 : 3), blk ? y0 + bh + 3 : y0 + wh + 3, 5, 4, 2, ink);
             }
+        int lo = 0, hi = 0;
         for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */
-            if (pr->held[i] < base || pr->held[i] >= base + 27)
-                cv_text(pr->held[i] < base ? LOOKC : 232, y0 + 16, &FONT_XS, pr->held[i] < base ? "<" : ">", ink);
+            lo |= pr->held[i] < base, hi |= pr->held[i] >= base + 27;
+        if (lo)
+            cv_text(LOOKC, y0 + 16, &FONT_XS, "<", ink);
+        if (hi)
+            cv_text(232, y0 + 16, &FONT_XS, ">", ink);
     }
     cv_blit(0, MAIN_Y);
 }
