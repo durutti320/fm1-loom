@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SPIDER quick reference</title>
+<title>BLOODCLOT quick reference</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&amp;family=Barlow+Semi+Condensed:wght@400;500;600;700&amp;display=swap">
@@ -20,6 +20,34 @@ html, body { margin: 0; background: #DAD7DE; }
 .desk { overflow-x: auto; padding: 0 16px 32px; }
 .desk + .desk { padding-top: 8px; }
 .desk > div { margin: 0 auto; box-shadow: 0 2px 12px rgba(0, 0, 0, .25); }
+
+/* BLOODCLOT's sheet, in front of SPIDER's two */
+.bc { width: 1123px; height: 794px; box-sizing: border-box; padding: 34px 40px 28px; background: #FFFFFF; color: #141414;
+      font: 400 13.5px/1.28 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif; display: flex; flex-direction: column; gap: 12px; }
+.bc header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; border-bottom: 3px solid #1A1422; padding-bottom: 6px; }
+.bc h1 { margin: 0; font: 800 30px/30px 'Barlow Condensed', 'Arial Narrow', sans-serif; letter-spacing: .01em; }
+.bc h1 span { color: #DE1E38; }
+.bc header p { margin: 3px 0 0; font-size: 13px; line-height: 16px; color: #3A3A3A; }
+.bc main { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); column-gap: 16px; flex: 1; min-height: 0; }
+.bc .col { display: flex; flex-direction: column; gap: 11px; }
+.bc section { border: 1px solid #1A1422; }
+.bc section.grow { flex: 1; }
+.bc h2 { margin: 0; padding: 2px 8px; background: #1A1422; color: #FFFFFF; font: 700 15px/18px 'Barlow Condensed', 'Arial Narrow', sans-serif;
+         letter-spacing: .05em; text-transform: uppercase; }
+.bc table { width: 100%; border-collapse: collapse; }
+.bc th, .bc td { text-align: left; vertical-align: top; padding: 2.5px 8px; border-bottom: 1px solid #D0D0D0; }
+.bc tr:last-child > * { border-bottom: 0; }
+.bc th { font-weight: 700; white-space: nowrap; }
+.bc thead th { background: #EBEBEB; }
+.bc .pads { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; padding: 8px 8px 6px; }
+.bc .pads div { border-radius: 4px; padding: 5px 2px; text-align: center; font-weight: 700; line-height: 15px; }
+.bc .pads small { display: block; font-size: 11.5px; font-weight: 500; }
+.bc .drop { background: #BFE8C6; border: 1px solid #1F7A34; }
+.bc .thr { background: #F4DFA6; border: 1px solid #8A6A12; }
+.bc p.n { margin: 0; padding: 2px 8px 7px; }
+.bc ol { margin: 0; padding: 5px 10px 6px 28px; }
+.bc li { padding: 1.5px 0; }
+.bc footer { font-size: 12.5px; color: #3A3A3A; }
 @media print {
   html, body { background: #FFFFFF; }
   .bar { display: none; }
@@ -32,12 +60,63 @@ html, body { margin: 0; background: #DAD7DE; }
 </style>
 </head>
 <body>
-<nav class="bar" aria-label="SPIDER">
+<nav class="bar" aria-label="BLOODCLOT">
 <a href="./">The emulator</a>
-<a href="#reaper">The reverse: REAPER mode</a>
+<a href="#sheet">SPIDER’s sheet</a>
+<a href="#reaper">REAPER mode</a>
 <a href="SMK37-QRG.pdf" download="">Download the PDF</a>
-<a href="https://github.com/durutti320/fm1-loom/blob/spider2/SMK37.md">SMK37.md, the full map</a>
+<a href="https://github.com/durutti320/fm1-loom/blob/bloodclot/BLOODCLOT.md">BLOODCLOT.md</a>
 </nav>
+<div class="desk">
+<div id="bloodclot" class="sheet bc">
+<header>
+<div><h1>BLOODCLOT <span>/</span> on the M-VAVE SMK-37</h1>
+<p>Quick reference guide · branch bloodclot (beta, not yet tried on a keyboard), 22 December 2026 · pages 2 and 3 are SPIDER's: true here for whatever this page does not say, with eight channels for its six tracks</p></div>
+</header>
+<main>
+<div class="col">
+<section>
+<h2>The desk: GLOBE, and what it starts on</h2>
+<div class="pads"><div class="drop">DRUM<small>drop · 1</small></div><div class="drop">BASS<small>drop · 2</small></div><div class="drop">SKNK<small>drop · 3</small></div><div class="drop">ORGN<small>drop · 4</small></div><div class="drop">HORN<small>drop · 5</small></div><div class="drop">VOX<small>drop · 6</small></div><div class="drop">SIRN<small>drop · 7</small></div><div class="drop">HAND<small>drop · 8</small></div><div class="thr">DRUM<small>throw · 9</small></div><div class="thr">BASS<small>throw · 10</small></div><div class="thr">SKNK<small>throw · 11</small></div><div class="thr">ORGN<small>throw · 12</small></div><div class="thr">HORN<small>throw · 13</small></div><div class="thr">VOX<small>throw · 14</small></div><div class="thr">SIRN<small>throw · 15</small></div><div class="thr">HAND<small>throw · 16</small></div></div>
+<p class="n"><b>Pads 1–8, drop:</b> tap, the channel stays out; hold, it is out while held. Green is playing, red is out.<br>
+<b>Pads 9–16, throw:</b> into the echo while held; with <b>PATCH</b> held, into the spring. Gold, bright while it throws.<br>
+<b>KNOB BANK:</b> the pads play drums instead, 1–8 DRUM's and 9–16 HAND's. Again: the desk. On <b>SEQ</b> the pads are the steps.</p>
+</section>
+<section>
+<h2>Hold these on the desk</h2>
+<table><tbody><tr><th scope="row">CHORD</th><td>the <b>siren</b>, until you let go (on other pages CHORD opens the envelope)</td></tr><tr><th scope="row">FX</th><td><b>runaway</b>: the echo feeds on itself until you let go. Tapped, FX opens the effects</td></tr><tr><th scope="row">PATCH + FX</th><td><b>crash</b>: a kick to the spring tank</td></tr><tr><th scope="row">Pitch wheel</th><td>bends the echo like a tape; while the siren sounds, the siren’s pitch</td></tr><tr><th scope="row">Mod wheel</th><td>while the siren sounds, its speed; otherwise what Setup’s MOD WHEEL says</td></tr></tbody></table>
+</section>
+<section class="grow">
+<h2>Faders</h2>
+<table><thead><tr><th scope="col">FADER BANK</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th></tr></thead><tbody><tr><th scope="row">as it starts</th><td>DRUM</td><td>BASS</td><td>SKNK</td><td>ORGN</td></tr><tr><th scope="row">lit</th><td>HORN</td><td>VOX</td><td>SIRN</td><td>HAND</td></tr><tr><th scope="row">blinking</th><td>echo time</td><td>echo repeats</td><td>echo level</td><td>spring level</td></tr></tbody></table>
+<p class="n" style="padding-top: 4px">A fader acts once it moves, so nothing jumps when you change bank.</p>
+</section>
+</div>
+<div class="col">
+<section>
+<h2>Eight channels</h2>
+<table><thead><tr><th scope="col">K3 picks one</th><th scope="col">What the starter riddim gives it</th></tr></thead><tbody><tr><th scope="row">1 DRUM</th><td>the acoustic kit, a one drop</td></tr><tr><th scope="row">2 BASS</th><td>dub bass, two bars in A minor</td></tr><tr><th scope="row">3 SKNK</th><td>the skank, on the offbeats</td></tr><tr><th scope="row">4 ORGN</th><td>the bubble, between them</td></tr><tr><th scope="row">5 HORN</th><td>a horn stab. K4: major stab, a held line, a fall</td></tr><tr><th scope="row">6 VOX</th><td>three voices, “aah”. K4: major, hey, prekeh. Nothing is written for it: play it</td></tr><tr><th scope="row">7 SIRN</th><td>two tones. K4: wail, whoop, laser</td></tr><tr><th scope="row">8 HAND</th><td>the nyabinghi hand drums</td></tr></tbody></table>
+</section>
+<section>
+<h2>A first go</h2>
+<ol>
+<li><b>SEQ PLAY</b>. The riddim runs at 75 BPM.</li>
+<li>Tap pads <b>3, 4 and 5</b>: drums and bass alone. Tap them again: back in.</li>
+<li>Hold pad <b>11</b> (SKNK) for one chop, then let go: the echo keeps it.</li>
+<li>Hold <b>FX</b> while it repeats, and let go before it takes over.</li>
+<li>Hold <b>CHORD</b> and move the pitch wheel.</li>
+<li><b>BT</b> saves.</li>
+</ol>
+</section>
+<section class="grow">
+<h2>Sounds, rhythms, saving</h2>
+<table><tbody><tr><th scope="row">K4 on a channel</th><td>steps through its sounds; <b>PARA</b> opens it, K5–K8 turn it</td></tr><tr><th scope="row">More rhythms</th><td>on a kit, SEQ then SCALE: RHYTHM has <b>heartbeat</b> and <b>nyabinghi</b></td></tr><tr><th scope="row">One more kit</th><td><b>dub fx</b>: the shout, the voices, the horns, a crash, a blip</td></tr><tr><th scope="row">Spring</th><td>the effect “spring”: SIZE, DECAY, TONE, DAMP</td></tr><tr><th scope="row">Your samples</th><td>up to 180 KB, from the samples page</td></tr><tr><th scope="row">Slots</th><td>two, shared with SPIDER. Each firmware leaves the other’s projects alone, and BT asks before it replaces one</td></tr></tbody></table>
+</section>
+</div>
+</main>
+<footer>Samples: CC0 recordings by Versilian Studios and Karoryfer Samples, and one word spoken by Dentonius (Wikimedia Commons, CC BY-SA 4.0). Every file is named in ATTRIBUTION.txt.</footer>
+</div>
+</div>
 <div class="desk">
 <div id="sheet" class="sheet" style="width: 1123px; height: 794px; box-sizing: border-box; padding: 36px 40px 30px; background: #FFFFFF; color: #141414; font-family: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif; font-size: 12px; line-height: 1.2; display: flex; flex-direction: column; gap: 9px">
 

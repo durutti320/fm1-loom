@@ -10,6 +10,9 @@ has six tracks): the starter riddim takes a free slot, and with both taken the s
 replaces one. SPIDER leaves BLOODCLOT's alone the same way. Copy the ones you want to keep to the projects page's library
 first.
 
+**On one sheet:** [the cheat sheet](docs/SMK37-QRG.pdf) (A4 landscape: page 1 is BLOODCLOT, pages 2 and 3 SPIDER's for everything
+else), also the emulator's **Cheat sheet** button.
+
 ## The desk (GLOBE's first page, and what it starts on)
 
 | Control | What it does |
