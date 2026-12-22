@@ -26,6 +26,9 @@ smk37_usb_product = "BLOODCLOT SMK-37"
 smk37_ble = false
 smk37_bt_audio = false
 smk37_usb_host = false
+smk37_usb_audio_in_host_clock = true   # recorded on the computer's clock (resampled to its 44.1 kHz): the SMK's own is
+                                       # 44,117.6 Hz, and a DAW that plays it out through another device clicks as the
+                                       # two drift apart (17 samples a second)
 smk37_usb_midi_ports = 2               # a second USB MIDI port: DAW mode's REAPER profile speaks Mackie Control on it
 smk37_usb_midi_name2 = "BLOODCLOT DAW"    # (its name where the computer shows one; Windows: MIDIIN2 (SPIDER SMK-37))
 smk37_resources = ""                   # (no resource region on the SMK-37 yet: its store has no 88 KB to spare; the 909

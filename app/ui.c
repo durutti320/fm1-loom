@@ -57,7 +57,9 @@ static void say_as(const char *a, const char *b, uint32_t flags)
             }
     }
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
-    if (!LARGE && 8 + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_B, ui.msg[1]) > 232) {   /* (large type: the
+    if (!LARGE && (LOOKC ? AL_X + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_XS, ui.msg[1])   /* (look C: the
+                                                     * second part as small as the header takes it) */
+                         : 8 + text_w(&FONT_B, ui.msg[0]) + 8 + text_w(&FONT_B, ui.msg[1])) > 232) {   /* (large type: the
                                                      * header's own check, pages.c hdr_cut) */
         printf("  FAIL message too wide for the header: %s %s\n", ui.msg[0], ui.msg[1]);
         msg_too_wide++;
@@ -72,6 +74,22 @@ static void say_no(const char *a, const char *b)
     ui.msg_until = plat_ms() + 2000u;
 }
 void ui_say(const char *a, const char *b) { say(a, b); }
+#if BOARD_SMK37
+/* the project's patterns did not load (project.c proj_load_why), said with why; its slot is left alone, and SAVE then
+ * offers that slot first (asked), not project 1 */
+static void say_load_why(void)
+{
+    char t[16];
+    num_s(proj_load_why, s_cat(t, "load code "));
+    ui.pick_save = proj_load_slot;
+    say_no(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", t);
+}
+void ui_load_warn(void)                          /* power-on's, a restore's (app.c): held 8 s */
+{
+    say_load_why();
+    ui.msg_until = plat_ms() + 8000u;
+}
+#endif
 const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /* (the header's: a kit's Key, Sends ...) */
 
 #define SONG_REP_DEF 4                           /* a song's first slot: four bars */
@@ -125,6 +143,11 @@ static void lsmk_lights(void);
 static int lsmk_daw_frame(void);
 static int lsmk_nr_release(uint32_t held_ms);
 static int lsmk_nr_lit(void);
+static int lsmk_arp_release(uint32_t held_ms);   /* ARP tapped: the player on / off (1: taken) */
+static int lsmk_sus_off(int trk, int note);      /* the pedal's SUSTAIN: a key's note-off held (1) */
+static void lsmk_sus_on(int trk, int note);
+static void lsmk_pd_step(int d);
+static void lsmk_pd_learn(void);
 #include "smk_daw.h"                             /* DAW mode's map and messages (daw_on: smk37.c's frame instead) */
 #include "smk_mcu.h"                             /* DAW mode's REAPER profile: Mackie Control on the second USB port */
 #else
@@ -145,10 +168,10 @@ static void apply_brain(void)
 {
     const uint8_t *p = proj.trk[AUX_BRAIN].par;
     uint16_t route = 0;
-    seq.brain_src = p[TP_E1] % 9u;
+    seq.brain_src = p[TP_E1] % (NTRK + 1u);
     seq.brain_key = p[TP_E2] % 12u;
     seq.brain_scale = p[TP_E3] % NBS;
-    seq.brain_link = p[TP_E4] % 9u;
+    seq.brain_link = p[TP_E4] % (NTRK + 1u);
     for (int t = 0; t < NTRK; t++)
         if (proj.trk[t].par[TP_BRAIN] % NBM && t + 1 != seq.brain_src)
             route |= (uint16_t)(1u << t);
@@ -246,6 +269,19 @@ static void set_tp(int trk, int p, int v)
         }
     } else
         engine_set(trk, p, v);
+    if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v != PL_RAND) {   /* another player: a knob whose value it cannot
+                                                                * have starts from its default; an arp without a range (none
+                                                                * was ever set, or a load before 22 Dec 2026 zeroed them)
+                                                                * from all of its own */
+        const int fresh = v == PL_ARP && !par[TP_P3];
+        for (int i = TP_P1; i <= TP_AP4; i++) {
+            const tp_info_t *in = tp_info_par(i, par);
+            if (in->hi && (fresh || par[i] < in->lo || par[i] > in->hi)) {
+                par[i] = in->def;
+                engine_set(trk, i, par[i]);
+            }
+        }
+    }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v == PL_RAND) {
         static const uint8_t SD[8] = {64, 32, 32, 0, 0, 16, 0, 0};   /* note, pitch, rhythm, oct down, time, length, vel, gate */
         for (int i = 0; i < 8; i++) {                                /* a new random track makes a phrase at once */
@@ -801,7 +837,7 @@ static void step_toggle(int i)
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
 #if BOARD_SMK37
-                say_no("NO EFFECT YET", "play a key on PARA");
+                say_no("NO EFFECT", "play one on PARA");
 #else
                 say_no("NO EFFECT YET", "play a key on EDIT");
 #endif
@@ -1417,6 +1453,9 @@ static void keyboard_down(int k)
         int note = is_drum(trk) ? key_sound(k) : key_note(k);
         ui.kmode[k] = KM_PLAY;
         ui.knote[k] = (uint8_t)note;
+#if BOARD_SMK37
+        lsmk_sus_on(trk, note);                  /* (played again while the pedal held it: let go as the key is) */
+#endif
         engine_key(trk, note, 1, KEY_VEL(k));
         chord_add(note);
         if (is_drum(trk)) {                      /* a drum key: its sound is the one shown (Steps with SEQ held; a
@@ -1761,7 +1800,7 @@ static void key_down(int k)
     }
     if (trk == AUX_BRAIN && p == P_SUB) {        /* the Follow page: a black key picks the chords' track (again: off) */
         if (b >= 0 && b < NTRK) {
-            int src = proj.trk[AUX_BRAIN].par[TP_E1] % 9u == (unsigned)b + 1u ? 0 : b + 1;
+            int src = proj.trk[AUX_BRAIN].par[TP_E1] % (NTRK + 1u) == (unsigned)b + 1u ? 0 : b + 1;
             ui.kmode[k] = KM_ROUTE;
             set_tp(AUX_BRAIN, TP_E1, src);
             say("FOLLOW", src ? TRACK_NAME[b] : "off");
@@ -1808,6 +1847,9 @@ static void key_up(int k)
         break;
     }
     case KM_PLAY:
+#if BOARD_SMK37
+        if (!lsmk_sus_off(is_aux(trk) ? inst_trk() : trk, ui.knote[k]))   /* (the pedal's SUSTAIN down: held) */
+#endif
         engine_key(is_aux(trk) ? inst_trk() : trk, ui.knote[k], 0, 0);
         chord_del(ui.knote[k]);
         if (ui.rec_armed && !playing())
@@ -2788,6 +2830,9 @@ static void list_change_do(int32_t e)
         case A_MOD_WHEEL:                        /* (the same) */
             lsmk_mw_step(d);
             break;
+        case A_PEDAL:
+            lsmk_pd_step(d);
+            break;
 #endif
         default: break;
         }
@@ -2988,7 +3033,7 @@ static void weave_key(int k, int on)
         ui.wv_held &= (uint16_t)~m;
     seq.wv_live = (uint16_t)(ui.wv_held | ui.wv_latched);
     if (on && !wv_from(w))
-        say_no(TRACK_NAME[w], "no weave set: its ARP, Weave");
+        say_no(TRACK_NAME[w], BOARD_SMK37 ? "no weave: ARP sets one" : "no weave set: its ARP, Weave");
 }
 static void weave_set(int t, int from, int pat, int rule)
 {
@@ -3307,36 +3352,47 @@ static void act_kit(int k)
     say("KIT", t);
 }
 /* SPIDER's rhythms (rhythms.h): rhythm r into the kit track's pattern (its steps, length, swing; the pattern's locks and
- * its sounds' velocities cleared: the rhythm's own); with_kit: the factory kit it was written for too */
+ * its sounds' velocities cleared: the rhythm's own, each sound's where it is under the step's loudest); with_kit: the
+ * factory kit it was written for first (the rim, ride, crash found in the kit it plays) */
 static void act_rhythm(int r, int with_kit)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), k;
+    int trk = sel_trk(), pt = cur_pat(trk), k, ln[NDRUM];
     const rhythm_t *rh = &RHYTHM[r % NRHYTHM];
     tpat_t *tp = tpat(trk);
     if (!is_drum(trk))
         return;
+    if (with_kit && (k = rhythm_kit(rh)) >= 0)
+        act_kit(k);
     undo_keep();
-    for (int i = 0; i < NSTEP; i++) {
-        int vel;
-        uint32_t mask = i < rh->len ? rhythm_step(rh, i, &vel) : 0u;
-        memset(&tp->st[i], 0, sizeof tp->st[i]);
-        tp->st[i].vel = 100;
-        if (mask) {
-            kit_set(&tp->st[i], mask);
-            tp->st[i].vel = (uint8_t)vel;
-            tp->st[i].nudge = (int8_t)(rh->nudge ? rh_nudge(rh->nudge[i]) : 0);
-        }
-    }
     pattern_clear_locks(pats.lane, trk, pt);
     for (int j = 0; j < NLANE; j++)                /* (the sounds' velocities and tunes: the rhythm's are its own) */
         if (pats.lane[j].used && pats.lane[j].trk == trk && pats.lane[j].pat == pt && lane_is_note(pats.lane[j].param))
             lane_clear(pats.lane, j);
+    for (k = 0; k < NDRUM; k++)
+        ln[k] = -2;                                /* (-2: no lane yet; -1: none left, the step's velocity) */
+    for (int i = 0; i < NSTEP; i++) {
+        int vel;
+        uint8_t vk[NDRUM];
+        uint32_t mask = i < rh->len ? rhythm_step(rh, i, proj.trk[trk].par, vk, &vel) : 0u;
+        memset(&tp->st[i], 0, sizeof tp->st[i]);
+        tp->st[i].vel = 100;
+        if (!mask)
+            continue;
+        kit_set(&tp->st[i], mask);
+        tp->st[i].vel = (uint8_t)vel;
+        tp->st[i].nudge = (int8_t)(rh->nudge ? rh_nudge(rh->nudge[i]) : 0);
+        for (k = 0; k < NDRUM; k++)                /* a sound under the step's loudest: its own velocity */
+            if ((mask >> k & 1u) && vk[k] != vel) {
+                if (ln[k] == -2)
+                    ln[k] = lane_alloc(pats.lane, trk, pt, (int)(LANE_VEL0 + (unsigned)k));
+                if (ln[k] >= 0)
+                    pats.lane[ln[k]].val[i] = vk[k];
+            }
+    }
     tp->len = rh->len;
     tp->lstart = tp->lend = 0;
     tp->groove = rh->groove;
     mark_dirty();
-    if (with_kit && (k = rhythm_kit(rh)) >= 0)
-        act_kit(k);
     say("RHYTHM", rh->name);
 }
 static void do_save_kit(void)
@@ -3433,6 +3489,14 @@ static int save_project(int slot)
     }
     rc = project_save(slot);
     if (rc != 0) {
+#if BOARD_SMK37
+        if (rc == -4) {                          /* (written, but read back it is not the patterns: project.c) */
+            char w[16];
+            num_s(proj_save_why, s_cat(w, "check code "));
+            say_no("NOT SAVED", w);
+            return rc;
+        }
+#endif
         say_no("NOT SAVED", "flash error");
         return rc;
     }
@@ -3486,12 +3550,24 @@ static void do_load_proj(void)
                                                   * at power-on) */
     if (project_load(slot) != 0) {
         project_device_put();
+#if BOARD_SMK37
+        if (proj_load_why)                           /* (its patterns did not load: the slot left alone) */
+            say_load_why();
+        else
+#endif
         say_no(proj_slot >= NPROJ ? "OLD FORMAT" : "EMPTY SLOT", "defaults loaded");
     } else {
         project_device_put();
-        num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
-        say("LOADED", t);
-        project_touch(slot);                     /* (the slot loaded last opens at power-on) */
+#if BOARD_SMK37
+        if (proj_load_why)                       /* (an older save's patterns: said, and nothing written there) */
+            say_load_why();
+        else
+#endif
+        {
+            num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
+            say("LOADED", t);
+            project_touch(slot);                 /* (the slot loaded last opens at power-on) */
+        }
     }
     if (proj_slot < NPROJ)                       /* (an older format's project: project_load left no slot) */
         proj_slot = (uint8_t)slot;
@@ -3844,7 +3920,7 @@ static void action_run(int a)
     case A_MIDI_OUT: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST: case A_KIT_FILTER:
     case A_CC_IN: case A_FX_WIDTH:
 #if BOARD_SMK37
-    case A_KEY_VEL: case A_MOD_WHEEL:
+    case A_KEY_VEL: case A_MOD_WHEEL: case A_PEDAL:
 #endif
         return;   /* (ALGORITHM sets them; SEL
                                                                                     * leaves the list) */
@@ -3900,6 +3976,9 @@ static void action_run(int a)
     case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
     case A_CLEAR_SCENE: act_clear_scene_ask(); return;
     case A_PANIC: engine_panic(); say("ALL NOTES OFF", 0); break;
+#if BOARD_SMK37
+    case A_PEDAL_LEARN: lsmk_pd_learn(); break;  /* (the list closes: the prompts on the screen) */
+#endif
     case A_BT_AUDIO:                             /* (ALGORITHM or SEL: on or off) */
         bt_audio_set(!bt.want);
         say("BT AUDIO", bt.want ? "on" : "off");
@@ -4083,6 +4162,8 @@ static void input(void)
 #if BOARD_SMK37
             if (i == B_LFO && !(ui.btn_used & m) && lsmk_nr_release(plat_ms() - ui.btn_t[i]))
                 continue;                           /* (NOTE REPEAT tapped: note repeat on / off; held: LFO, below) */
+            if (i == B_ARP && !(ui.btn_used & m) && lsmk_arp_release(plat_ms() - ui.btn_t[i]))
+                continue;                           /* (ARP tapped: the player on / off; held: Players, below) */
 #endif
             if (hold && !(ui.btn_used & m))
                 button_up((int)i);
@@ -4470,6 +4551,14 @@ static void sp_main(void)
         sp_cat(EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
     } else if (ui.page == P_SETUP) {
         char t[24];
+#if BOARD_SMK37
+        (void)t;
+        sp_text("mod wheel");
+        sp_cat(" ");
+        sp_text(lsmk_set_name(0));
+        sp_cat(", pedal ");
+        sp_text(lsmk_set_name(1));
+#else
         bt_audio_text(t);
         sp_text("BT audio");
         sp_cat(" ");
@@ -4479,6 +4568,7 @@ static void sp_main(void)
         sp_text("BT MIDI");
         sp_cat(" ");
         sp_text(t);
+#endif
     } else if (ui.page == P_STATUS) {
         sp_cat("audio load ");
         sp_int((int)plat_cpu_pct());
@@ -4495,6 +4585,14 @@ static void sp_main(void)
         sp_int((int)eng_guard_count);
         sp_cat(", dropouts ");
         sp_int((int)plat_xruns());
+#if BOARD_SMK37
+        {
+            char t[24];
+            usb_rec_text(t);
+            sp_cat(", USB audio ");
+            sp_text(t);
+        }
+#endif
     }
 }
 static int sp_list(void) { return lst.open && lst.n && !ui.card; }

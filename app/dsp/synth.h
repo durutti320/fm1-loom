@@ -14,7 +14,16 @@
 #include <stdint.h>
 
 #define SY_SR 44100.0f
+#ifndef BLOODCLOT
+#define BLOODCLOT BOARD_SMK37         /* this branch's SMK-37 build is BLOODCLOT (app/bloodclot.c): eight channels
+                                       * (seq/pattern.h agrees) */
+#endif
+#if BOARD_SMK37 && !BLOODCLOT
+#define NTRK 6                        /* (SPIDER, 18 Nov 2026: six; pads 7 and 8 the throws and the effects. seq/pattern.h
+                                       * agrees; project.c loads an eight-track project, T7 and T8 left out) */
+#else
 #define NTRK 8                        /* instrument tracks (seq/pattern.h agrees) */
+#endif
 #define SY_CHUNK 64                   /* control rate: envelopes, LFO, glides, locks */
 #define NVOICE 16                     /* synth voices, all tracks */
 #if BOARD_SMK37
@@ -60,7 +69,6 @@ enum { EG_KNIT, EG_RAYON, EG_JACQUARD, EG_BELLOWS, EG_CANE, EG_VOILE, EG_SAMPLE,
 #define NVOILE 4
 #define CN_SLOTS 4
 #define CN_LEN 1536
-#define BLOODCLOT BOARD_SMK37                           /* this branch's SMK-37 build is BLOODCLOT (app/bloodclot.c) */
 #if BOARD_SMK37
 #define EG_DROPPED(e) ((e) >= EG_KNIT && (e) <= EG_VOILE)   /* SPIDER leaves LOOM-8's knit .. voile out (their numbers
                                                          * kept: a project's saved engine still means the same) */
@@ -335,7 +343,8 @@ perf_t *synth_perf(synth_t *s, int trk);            /* the track's performance s
 #define LOCK_NONE 0xFFu               /* seq/pattern.h's: no lock */
 #endif
 void synth_lock(synth_t *s, int trk, int param, int val);   /* a parameter lock in effect (LOCK_NONE: the knob's) */
-#define DUCK_METRO 10                 /* the pump's source numbers: 0..7 tracks, 8 brain, 9 punch, 10 the metronome */
+#define DUCK_METRO (NTRK + 2)         /* the pump's source numbers: 0..7 tracks, 8 brain, 9 punch, 10 the metronome
+                                       * (SPIDER: 0..5, 6, 7, 8) */
 void synth_duck_trigger(synth_t *s, int src);      /* a hit on a duck source (0..7 tracks, 8..9 brain / punch,
                                                     * DUCK_METRO the metronome): duck LFOs listening to it drop */
 /* a block: synth_prepare(n) once (the tracks' LFO, tremolo and duck values for every chunk boundary inside
