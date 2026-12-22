@@ -1,0 +1,255 @@
+﻿2026-12-22T09:28:11.4270512Z Current runner version: '2.338.2'
+2026-12-22T09:28:11.4287567Z ##[group]Runner Image Provisioner
+2026-12-22T09:28:11.4288070Z Hosted Compute Agent
+2026-12-22T09:28:11.4288525Z Version: 20261111.635
+2026-12-22T09:28:11.4288904Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-22T09:28:11.4289353Z Build Date: 2026-11-11T01:49:01Z
+2026-12-22T09:28:11.4289766Z Worker ID: {e6ba4cd2-0ddd-4434-a19d-5a36a2d0828f}
+2026-12-22T09:28:11.4290181Z Region: westcentralus
+2026-12-22T09:28:11.4290617Z Cloud: Azure
+2026-12-22T09:28:11.4290943Z ##[endgroup]
+2026-12-22T09:28:11.4291911Z ##[group]Operating System
+2026-12-22T09:28:11.4292283Z Ubuntu
+2026-12-22T09:28:11.4292585Z 24.04.5
+2026-12-22T09:28:11.4293225Z LTS
+2026-12-22T09:28:11.4293537Z ##[endgroup]
+2026-12-22T09:28:11.4293887Z ##[group]Runner Image
+2026-12-22T09:28:11.4294271Z Image: ubuntu-24.04
+2026-12-22T09:28:11.4294607Z Version: 20261129.29.1
+2026-12-22T09:28:11.4295408Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-22T09:28:11.4296585Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-22T09:28:11.4297143Z ##[endgroup]
+2026-12-22T09:28:11.4297846Z ##[group]GITHUB_TOKEN Permissions
+2026-12-22T09:28:11.4299179Z Contents: write
+2026-12-22T09:28:11.4299525Z Metadata: read
+2026-12-22T09:28:11.4299899Z ##[endgroup]
+2026-12-22T09:28:11.4301188Z Secret source: Actions
+2026-12-22T09:28:11.4301827Z Cache mode: write
+2026-12-22T09:28:11.4302368Z Prepare workflow directory
+2026-12-22T09:28:11.4500093Z Prepare all required actions
+2026-12-22T09:28:11.4542606Z Getting action download info
+2026-12-22T09:28:11.8161518Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-22T09:28:11.9536154Z Complete job name: emu
+2026-12-22T09:28:12.0112433Z ##[group]Run actions/checkout@v4
+2026-12-22T09:28:12.0112826Z with:
+2026-12-22T09:28:12.0113052Z   submodules: recursive
+2026-12-22T09:28:12.0113317Z   repository: durutti320/fm1-loom
+2026-12-22T09:28:12.0115210Z   token: ***
+2026-12-22T09:28:12.0115432Z   ssh-strict: true
+2026-12-22T09:28:12.0115661Z   ssh-user: git
+2026-12-22T09:28:12.0115895Z   persist-credentials: true
+2026-12-22T09:28:12.0116151Z   clean: true
+2026-12-22T09:28:12.0116524Z   sparse-checkout-cone-mode: true
+2026-12-22T09:28:12.0116794Z   fetch-depth: 1
+2026-12-22T09:28:12.0117021Z   fetch-tags: false
+2026-12-22T09:28:12.0117257Z   show-progress: true
+2026-12-22T09:28:12.0117500Z   lfs: false
+2026-12-22T09:28:12.0117725Z   set-safe-directory: true
+2026-12-22T09:28:12.0117995Z   allow-unsafe-pr-checkout: false
+2026-12-22T09:28:12.0118341Z ##[endgroup]
+2026-12-22T09:28:12.1912306Z Syncing repository: durutti320/fm1-loom
+2026-12-22T09:28:12.1913357Z ##[group]Getting Git version info
+2026-12-22T09:28:12.1913796Z Working directory is '/home/runner/work/fm1-loom/fm1-loom'
+2026-12-22T09:28:12.1914304Z [command]/usr/bin/git version
+2026-12-22T09:28:12.1960159Z git version 2.56.1
+2026-12-22T09:28:12.1972148Z ##[endgroup]
+2026-12-22T09:28:12.1982088Z Temporarily overriding HOME='/home/runner/work/_temp/abb211a1-8ed2-4193-91ee-ca0e720fdd5d' before making global git config changes
+2026-12-22T09:28:12.1983368Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-22T09:28:12.1985378Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/fm1-loom/fm1-loom
+2026-12-22T09:28:12.2023312Z Deleting the contents of '/home/runner/work/fm1-loom/fm1-loom'
+2026-12-22T09:28:12.2026657Z ##[group]Initializing the repository
+2026-12-22T09:28:12.2029445Z [command]/usr/bin/git init /home/runner/work/fm1-loom/fm1-loom
+2026-12-22T09:28:12.2109930Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-22T09:28:12.2110806Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-22T09:28:12.2111294Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-22T09:28:12.2111829Z hint: call:
+2026-12-22T09:28:12.2112263Z hint:
+2026-12-22T09:28:12.2112541Z hint: 	git config --global init.defaultBranch <name>
+2026-12-22T09:28:12.2112963Z hint:
+2026-12-22T09:28:12.2113417Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-22T09:28:12.2114153Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-22T09:28:12.2114741Z hint:
+2026-12-22T09:28:12.2115066Z hint: 	git branch -m <name>
+2026-12-22T09:28:12.2115444Z hint:
+2026-12-22T09:28:12.2115931Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-22T09:28:12.2118338Z Initialized empty Git repository in /home/runner/work/fm1-loom/fm1-loom/.git/
+2026-12-22T09:28:12.2127377Z [command]/usr/bin/git remote add origin https://github.com/durutti320/fm1-loom
+2026-12-22T09:28:12.2169845Z ##[endgroup]
+2026-12-22T09:28:12.2173647Z ##[group]Disabling automatic garbage collection
+2026-12-22T09:28:12.2174013Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-22T09:28:12.2277225Z ##[endgroup]
+2026-12-22T09:28:12.2277872Z ##[group]Setting up auth
+2026-12-22T09:28:12.2278468Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-22T09:28:12.2288280Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-22T09:28:12.2569358Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-22T09:28:12.2603893Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-22T09:28:12.2787381Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-22T09:28:12.2822516Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-22T09:28:12.3002910Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-22T09:28:12.3043272Z ##[endgroup]
+2026-12-22T09:28:12.3043880Z ##[group]Fetching the repository
+2026-12-22T09:28:12.3052280Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +75d3b0a8b03e3f5a193308688cf59c2765901c85:refs/remotes/origin/bloodclot
+2026-12-22T09:28:12.9319359Z From https://github.com/durutti320/fm1-loom
+2026-12-22T09:28:12.9321306Z  * [new ref]         75d3b0a8b03e3f5a193308688cf59c2765901c85 -> origin/bloodclot
+2026-12-22T09:28:12.9325241Z ##[endgroup]
+2026-12-22T09:28:12.9326590Z ##[group]Determining the checkout info
+2026-12-22T09:28:12.9327916Z ##[endgroup]
+2026-12-22T09:28:12.9329293Z [command]/usr/bin/git sparse-checkout disable
+2026-12-22T09:28:12.9385044Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-22T09:28:12.9418517Z ##[group]Checking out the ref
+2026-12-22T09:28:12.9421954Z [command]/usr/bin/git checkout --progress --force -B bloodclot refs/remotes/origin/bloodclot
+2026-12-22T09:28:12.9779547Z Switched to a new branch 'bloodclot'
+2026-12-22T09:28:12.9781914Z branch 'bloodclot' set up to track 'origin/bloodclot'.
+2026-12-22T09:28:12.9788893Z ##[endgroup]
+2026-12-22T09:28:12.9790154Z ##[group]Setting up auth for fetching submodules
+2026-12-22T09:28:12.9793512Z [command]/usr/bin/git config --global http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-22T09:28:12.9837308Z [command]/usr/bin/git config --global --unset-all url.https://github.com/.insteadOf
+2026-12-22T09:28:12.9868999Z [command]/usr/bin/git config --global --add url.https://github.com/.insteadOf git@github.com:
+2026-12-22T09:28:12.9902892Z [command]/usr/bin/git config --global --add url.https://github.com/.insteadOf org-292760006@github.com:
+2026-12-22T09:28:12.9935431Z ##[endgroup]
+2026-12-22T09:28:12.9936854Z ##[group]Fetching submodules
+2026-12-22T09:28:12.9938370Z [command]/usr/bin/git submodule sync --recursive
+2026-12-22T09:28:13.0119779Z [command]/usr/bin/git -c protocol.version=2 submodule update --init --force --depth=1 --recursive
+2026-12-22T09:28:13.0351894Z Submodule 'base' (https://github.com/durutti320/fm1-base) registered for path 'base'
+2026-12-22T09:28:13.0370420Z Cloning into '/home/runner/work/fm1-loom/fm1-loom/base'...
+2026-12-22T09:28:14.5633053Z From https://github.com/durutti320/fm1-base
+2026-12-22T09:28:14.5639672Z  * branch            e21def6dee6f380b9b3977117e01a4e2e762efe7 -> FETCH_HEAD
+2026-12-22T09:28:14.5975723Z Submodule path 'base': checked out 'e21def6dee6f380b9b3977117e01a4e2e762efe7'
+2026-12-22T09:28:14.5991494Z Submodule 'bsp' (https://github.com/durutti320/felucca-bsp) registered for path 'base/bsp'
+2026-12-22T09:28:14.6011722Z Cloning into '/home/runner/work/fm1-loom/fm1-loom/base/bsp'...
+2026-12-22T09:28:15.8691467Z From https://github.com/durutti320/felucca-bsp
+2026-12-22T09:28:15.8691966Z  * branch            61e8c2afbf902e0f5268108ac3617c74c8f540e7 -> FETCH_HEAD
+2026-12-22T09:28:15.8798473Z Submodule path 'base/bsp': checked out '61e8c2afbf902e0f5268108ac3617c74c8f540e7'
+2026-12-22T09:28:15.8827928Z [command]/usr/bin/git submodule foreach --recursive git config --local gc.auto 0
+2026-12-22T09:28:15.9005048Z Entering 'base'
+2026-12-22T09:28:15.9083247Z Entering 'base/bsp'
+2026-12-22T09:28:15.9125085Z ##[endgroup]
+2026-12-22T09:28:15.9125520Z ##[group]Persisting credentials for submodules
+2026-12-22T09:28:15.9130606Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'url\.https\:\/\/github\.com\/\.insteadOf' && git config --local --unset-all 'url.https://github.com/.insteadOf' || :"
+2026-12-22T09:28:15.9314350Z Entering 'base'
+2026-12-22T09:28:15.9348156Z Entering 'base/bsp'
+2026-12-22T09:28:15.9393687Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local 'http.https://github.com/.extraheader' 'AUTHORIZATION: basic ***' && git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-22T09:28:15.9571879Z Entering 'base'
+2026-12-22T09:28:15.9602504Z file:/home/runner/work/fm1-loom/fm1-loom/.git/modules/base/config	remote.origin.url
+2026-12-22T09:28:15.9616591Z Entering 'base/bsp'
+2026-12-22T09:28:15.9647211Z file:/home/runner/work/fm1-loom/fm1-loom/.git/modules/base/modules/bsp/config	remote.origin.url
+2026-12-22T09:28:15.9684200Z [command]/usr/bin/git submodule foreach --recursive git config --local --add 'url.https://github.com/.insteadOf' 'git@github.com:'
+2026-12-22T09:28:15.9853649Z Entering 'base'
+2026-12-22T09:28:15.9882462Z Entering 'base/bsp'
+2026-12-22T09:28:15.9923903Z [command]/usr/bin/git submodule foreach --recursive git config --local --add 'url.https://github.com/.insteadOf' 'org-292760006@github.com:'
+2026-12-22T09:28:16.0093229Z Entering 'base'
+2026-12-22T09:28:16.0124403Z Entering 'base/bsp'
+2026-12-22T09:28:16.0162421Z ##[endgroup]
+2026-12-22T09:28:16.0204082Z [command]/usr/bin/git log -1 --format=%H
+2026-12-22T09:28:16.0231867Z 75d3b0a8b03e3f5a193308688cf59c2765901c85
+2026-12-22T09:28:16.0391932Z ##[group]Run set -euo pipefail
+2026-12-22T09:28:16.0392165Z [36;1mset -euo pipefail[0m
+2026-12-22T09:28:16.0392428Z [36;1mgit clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"[0m
+2026-12-22T09:28:16.0392714Z [36;1m"$RUNNER_TEMP/emsdk/emsdk" install 3.1.74 > /dev/null[0m
+2026-12-22T09:28:16.0392918Z [36;1m"$RUNNER_TEMP/emsdk/emsdk" activate 3.1.74 > /dev/null[0m
+2026-12-22T09:28:16.0393111Z [36;1msudo apt-get install -y -qq libfribidi0[0m
+2026-12-22T09:28:16.0393294Z [36;1mpython3 -m venv "$RUNNER_TEMP/py"[0m
+2026-12-22T09:28:16.0393517Z [36;1m"$RUNNER_TEMP/py/bin/pip" install -q numpy Pillow[0m
+2026-12-22T09:28:16.0430555Z shell: /usr/bin/bash -e {0}
+2026-12-22T09:28:16.0430708Z ##[endgroup]
+2026-12-22T09:28:43.4839480Z ##[group]Run set -euo pipefail
+2026-12-22T09:28:43.4839684Z [36;1mset -euo pipefail[0m
+2026-12-22T09:28:43.4839852Z [36;1msource "$RUNNER_TEMP/emsdk/emsdk_env.sh" > /dev/null[0m
+2026-12-22T09:28:43.4840199Z [36;1mrc=0[0m
+2026-12-22T09:28:43.4840408Z [36;1mPYTHON="$RUNNER_TEMP/py/bin/python3" BOARD=smk37 ./build.sh --web > /tmp/emu.log 2>&1 || rc=$?[0m
+2026-12-22T09:28:43.4840650Z [36;1mcat /tmp/emu.log[0m
+2026-12-22T09:28:43.4840776Z [36;1mif [ "$rc" != 0 ]; then[0m
+2026-12-22T09:28:43.4841042Z [36;1m  echo "::error title=Emulator build failed::$(tail -n 60 /tmp/emu.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"[0m
+2026-12-22T09:28:43.4841315Z [36;1m  exit "$rc"[0m
+2026-12-22T09:28:43.4841424Z [36;1mfi[0m
+2026-12-22T09:28:43.4875610Z shell: /usr/bin/bash -e {0}
+2026-12-22T09:28:43.4875741Z ##[endgroup]
+2026-12-22T09:28:43.5628203Z Setting up EMSDK environment (suppress these messages with EMSDK_QUIET=1)
+2026-12-22T09:28:43.5628679Z Adding directories to PATH:
+2026-12-22T09:28:43.5628888Z PATH += /home/runner/work/_temp/emsdk
+2026-12-22T09:28:43.5629154Z PATH += /home/runner/work/_temp/emsdk/upstream/emscripten
+2026-12-22T09:28:43.5629326Z 
+2026-12-22T09:28:43.5629383Z Setting environment variables:
+2026-12-22T09:28:43.5630244Z PATH = /home/runner/work/_temp/emsdk:/home/runner/work/_temp/emsdk/upstream/emscripten:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games
+2026-12-22T09:28:43.5631197Z EMSDK = /home/runner/work/_temp/emsdk
+2026-12-22T09:28:43.5631478Z EMSDK_NODE = /home/runner/work/_temp/emsdk/node/24.19.0_64bit/bin/node
+2026-12-22T09:28:54.0477191Z cache:INFO: generating system asset: symbol_lists/02e1b9fa7289e510537a70d4b8ab27693cb963d7.json... (this will be cached in "/home/runner/work/_temp/emsdk/upstream/emscripten/cache/symbol_lists/02e1b9fa7289e510537a70d4b8ab27693cb963d7.json" for subsequent builds)
+2026-12-22T09:28:54.0478159Z cache:INFO:  - ok
+2026-12-22T09:28:54.0478432Z font T: BarlowSemiCondensed-SemiBold.ttf 10px h 12, digit adv 5, 3600 B
+2026-12-22T09:28:54.0478747Z font XS: BarlowSemiCondensed-SemiBold.ttf 12px h 15, digit adv 6, 7005 B
+2026-12-22T09:28:54.0539246Z font S: BarlowSemiCondensed-Medium.ttf 15px h 16, digit adv 7, 8576 B
+2026-12-22T09:28:54.0539648Z font B: BarlowSemiCondensed-Bold.ttf 15px h 16, digit adv 8, 8752 B
+2026-12-22T09:28:54.0540017Z font M: BarlowSemiCondensed-SemiBold.ttf 23px h 24, digit adv 12, 11832 B
+2026-12-22T09:28:54.0540389Z font L: BarlowSemiCondensed-Bold.ttf 31px h 32, digit adv 16, 19776 B
+2026-12-22T09:28:54.0540625Z font set barlow: 60782 B (approx)
+2026-12-22T09:28:54.0540875Z words: 196 own + 51 common -> /home/runner/work/fm1-loom/fm1-loom/app/web/words/b7a3be092d.json (5377 B)
+2026-12-22T09:28:54.0541158Z font XS: ter-u12n.bdf 12px h 12, digit adv 6, 2127 B (runs)
+2026-12-22T09:28:54.0541375Z font S: ter-u16n.bdf 16px h 16, digit adv 8, 2470 B (runs)
+2026-12-22T09:28:54.0541565Z font B: ter-u16b.bdf 16px h 16, digit adv 8, 2429 B (runs)
+2026-12-22T09:28:54.0541850Z font M: Handjet-Bold.ttf 24px h 25, digit adv 10, 2319 B (runs)
+2026-12-22T09:28:54.0542175Z font L: Handjet-Bold.ttf 32px h 33, digit adv 13, 4751 B (runs)
+2026-12-22T09:28:54.0542429Z font set spider: 14096 B
+2026-12-22T09:28:54.0542637Z samples: 16, 69844 B; after the user slots 19, 61768 B
+2026-12-22T09:28:54.0542949Z   ok    the resource region: 88444 B (the 909 cymbals, the large type faces)
+2026-12-22T09:28:54.0543473Z emu: no fm1-reader at /home/runner/work/fm1-loom/fm1-loom/fm1-reader/web: the screen is read as plain text, without its voice (set FM1_READER)
+2026-12-22T09:28:54.0543977Z emu      /home/runner/work/fm1-loom/fm1-loom/app/build/emu  (1084943 B wasm)
+2026-12-22T09:28:54.0588964Z ##[group]Run set -euo pipefail
+2026-12-22T09:28:54.0589174Z [36;1mset -euo pipefail[0m
+2026-12-22T09:28:54.0589312Z [36;1mout="$RUNNER_TEMP/emu"[0m
+2026-12-22T09:28:54.0589451Z [36;1mmkdir -p "$out"[0m
+2026-12-22T09:28:54.0589630Z [36;1mcp app/build/emu/app.wasm app/web/emu_smk37/worklet.js "$out"/[0m
+2026-12-22T09:28:54.0590072Z [36;1m# the one-page cheat sheet beside it (qrg.html, linked from the page's header) and its PDF[0m
+2026-12-22T09:28:54.0590347Z [36;1mcp app/web/emu_smk37/qrg.html docs/SMK37-QRG.pdf "$out"/[0m
+2026-12-22T09:28:54.0590618Z [36;1mcp app/web/emu_smk37/midicheck.html "$out"/   # (DAW mode's controls checked one by one)[0m
+2026-12-22T09:28:54.0590967Z [36;1m# the samples page for the keyboard (samples/, linked from the page's Samples section) and the bank code the[0m
+2026-12-22T09:28:54.0591271Z [36;1m# emulator's own Samples section imports (loom_samples.js)[0m
+2026-12-22T09:28:54.0591510Z [36;1mpython3 tools/make_spider_samples.py "$out"[0m
+2026-12-22T09:28:54.0591796Z [36;1m# the projects page (projects/: the two slots named, swapped, kept as files; on fm1-base's backup over USB)[0m
+2026-12-22T09:28:54.0592137Z [36;1m[ -f tools/make_spider_projects.py ] && python3 tools/make_spider_projects.py "$out"[0m
+2026-12-22T09:28:54.0592468Z [36;1m# the page as a document of its own (it is written for a host that wraps it: claude.ai's artifacts), so the[0m
+2026-12-22T09:28:54.0592846Z [36;1m# branch can be a website as it is (GitHub Pages: Settings, Pages, branch loom8-smk37-emu), where Web MIDI works[0m
+2026-12-22T09:28:54.0593168Z [36;1m{ printf '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'[0m
+2026-12-22T09:28:54.0593504Z [36;1m  printf '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n'[0m
+2026-12-22T09:28:54.0593792Z [36;1m  cat app/web/emu_smk37/index.html[0m
+2026-12-22T09:28:54.0593976Z [36;1m  printf '</body></html>\n'; } > "$out/index.html"[0m
+2026-12-22T09:28:54.0594151Z [36;1mtouch "$out/.nojekyll"[0m
+2026-12-22T09:28:54.0594283Z [36;1mcd "$out"[0m
+2026-12-22T09:28:54.0594416Z [36;1mgit init -q -b "${GITHUB_REF_NAME}-emu"[0m
+2026-12-22T09:28:54.0594574Z [36;1mgit add -A[0m
+2026-12-22T09:28:54.0594819Z [36;1mgit -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \[0m
+2026-12-22T09:28:54.0595140Z [36;1m  commit -q -m "LOOM-8 SMK-37 in the browser, from $GITHUB_SHA"[0m
+2026-12-22T09:28:54.0595464Z [36;1mgit push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF_NAME}-emu"[0m
+2026-12-22T09:28:54.0629652Z shell: /usr/bin/bash -e {0}
+2026-12-22T09:28:54.0629796Z env:
+2026-12-22T09:28:54.0631196Z   TOKEN: ***
+2026-12-22T09:28:54.0631315Z ##[endgroup]
+2026-12-22T09:28:54.1140671Z spider samples page: /home/runner/work/_temp/emu/samples/index.html
+2026-12-22T09:28:54.1476768Z spider projects page: /home/runner/work/_temp/emu/projects/index.html
+2026-12-22T09:28:56.4749195Z Post job cleanup.
+2026-12-22T09:28:56.5268998Z [command]/usr/bin/git version
+2026-12-22T09:28:56.5308668Z git version 2.56.1
+2026-12-22T09:28:56.5331277Z Temporarily overriding HOME='/home/runner/work/_temp/823528e9-5873-4815-8711-d998a99fbe5c' before making global git config changes
+2026-12-22T09:28:56.5332147Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-22T09:28:56.5334410Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/fm1-loom/fm1-loom
+2026-12-22T09:28:56.5367525Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-22T09:28:56.5396782Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-22T09:28:56.5586479Z Entering 'base'
+2026-12-22T09:28:56.5620203Z Entering 'base/bsp'
+2026-12-22T09:28:56.5710042Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-22T09:28:56.5733487Z http.https://github.com/.extraheader
+2026-12-22T09:28:56.5742902Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-22T09:28:56.5780758Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-22T09:28:56.5965669Z Entering 'base'
+2026-12-22T09:28:56.5985329Z http.https://github.com/.extraheader
+2026-12-22T09:28:56.6013090Z Entering 'base/bsp'
+2026-12-22T09:28:56.6032222Z http.https://github.com/.extraheader
+2026-12-22T09:28:56.6076800Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-22T09:28:56.6113709Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-22T09:28:56.6287384Z Entering 'base'
+2026-12-22T09:28:56.6301390Z file:/home/runner/work/fm1-loom/fm1-loom/.git/modules/base/config	remote.origin.url
+2026-12-22T09:28:56.6314467Z Entering 'base/bsp'
+2026-12-22T09:28:56.6329402Z file:/home/runner/work/fm1-loom/fm1-loom/.git/modules/base/modules/bsp/config	remote.origin.url
+2026-12-22T09:28:56.6357933Z [command]/usr/bin/git config --file /home/runner/work/fm1-loom/fm1-loom/.git/modules/base/config --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-22T09:28:56.6392027Z [command]/usr/bin/git config --file /home/runner/work/fm1-loom/fm1-loom/.git/modules/base/modules/bsp/config --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-22T09:28:56.6540924Z Cleaning up orphan processes
+2026-12-22T09:28:56.6789681Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

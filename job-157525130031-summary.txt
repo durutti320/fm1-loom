@@ -1,0 +1,22 @@
+  echo "::error title=Build failed::$(tail -n 60 /tmp/l8-build.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  echo "::error title=Tests failed::$(tail -n 60 /tmp/l8-test.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+  echo "::error title=Build failed::$(tail -n 60 /tmp/l8-build.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+2026-12-22T09:29:56.9326984Z   ok    image 597392 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+2026-12-22T09:29:56.9620092Z   ok    image 597408 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+2026-12-22T09:29:56.9630781Z   ok    image 597392 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+2026-12-22T09:29:56.9659334Z ##[notice]ok    image 597392 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+2026-12-22T09:29:56.9661621Z ##[notice]ok    image 597408 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+2026-12-22T09:29:56.9663670Z ##[notice]ok    image 597392 B; RAM .data+.bss 78044 B of 98304; pool 334728 B of 344064
+  echo "::error title=Tests failed::$(tail -n 60 /tmp/l8-test.log | sed 's/%/%25/g; s/\r//g' | awk '{printf "%s%%0A", $0}')"
+2026-12-22T09:30:25.7446563Z error: cancelled: nothing was written
+2026-12-22T09:30:25.7447164Z error: the keyboard's boot head differs from the backup's (at 0x1000): this tool never writes it, so it writes nothing. Keep both files and ask for help
+2026-12-22T09:30:25.7448116Z error: the keyboard's calibration differs from the backup's: the backup is another keyboard's (or another time's). Nothing is written. Use this keyboard's own backup
+2026-12-22T09:30:25.7448966Z error: /tmp/tmps8bodg55/smk37-backup-test.bin is not a good backup: no calibration mark at 0xc1224 ("trimdat")
+2026-12-22T09:30:25.7449607Z error: /tmp/tmpbyf1_09i/b.bin does not match b.sha256.txt: the file has changed since the backup
+2026-12-22T09:30:25.7450455Z error: the keyboard answers as SMK-37 Pro_016: it works, so use fm1_install.py (the stock package, or LOOM-8's) instead of this
+2026-12-22T09:30:25.7451057Z error: the UBOOT disk did not appear. Ask for help before trying more
+2026-12-22T09:30:25.7451632Z error: /tmp/tmpra3pizgz/SMK-37-Pro_016.fwsc's boot head is not the keyboard's (the backup's): nothing is written
+2026-12-22T09:30:25.7452320Z error: /tmp/tmpckt97_jd/FM-1_016.fwsc is 'FM-1_016': --stock takes M-VAVE's own SMK-37 firmware (SMK-37 Pro_016.fwsc)
+2026-12-22T09:30:25.7452958Z error: /tmp/tmp9iwub58y/SMK-37-Pro_016.fwsc: no SMK-37 flash image in it (589824 bytes, not 643072)
+2026-12-22T09:30:28.7073976Z   if-no-files-found: error
+2026-12-22T09:30:29.3023487Z (node:3215) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
