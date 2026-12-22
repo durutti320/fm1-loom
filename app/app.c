@@ -94,7 +94,7 @@ void app_init(void)
     smp_user_scan();                                /* (an empty or torn bank: no user samples) */
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
     loom_large_load();                              /* the large type faces, from there too */
-    project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
+    project_open_last();                            /* the slot used last; defaults when nothing (or another format) is saved */
     presets_load();
     engine_init(&pats, proj_par);
     project_apply();
@@ -170,6 +170,8 @@ void app_frame(void)
         boot_told = 1;
         if (proj_load_why)
             ui_load_warn();
+        else if (proj_slot >= NPROJ)
+            ui_noslot_warn();
     }
     usb_rec = (uint8_t)plat_usb_audio_stat(&usb_gaps, &usb_secs);   /* (followed from every page: the Status page) */
 #endif
@@ -213,12 +215,13 @@ void app_backup_hold(int on) { store_held = (uint8_t)(on != 0); }
 void app_backup_restored(void)
 {
     memset(stored_known, 0, sizeof stored_known);  /* (what project.c knew of the flash is stale) */
-    if (project_load(proj_slot) != 0
+    if ((proj_slot >= NPROJ || project_load(proj_slot) != 0)
 #if BOARD_SMK37
         && !proj_load_why                           /* (patterns that do not load: their slot left alone, project.c) */
 #endif
     )
-        proj_slot = 0;
+        project_open_last();                        /* (the open slot is empty now, or another firmware's: as power-on;
+                                                     * not slot 1 whatever it holds, new songs written over it) */
 #if BOARD_SMK37
     boot_told = 0;                                  /* (said, as at power-on) */
     boot_t = plat_ms();

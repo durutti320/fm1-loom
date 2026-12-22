@@ -87,5 +87,26 @@ out = run("d.xy", [...SAVE, "restore out:d.bkp", "expect restore_rc 0", "wait 10
 const gd = SP.fromBackup(PB.parse(new Uint8Array(readFileSync(join(dir, "e.bkp")))).objs);
 check("a cleared slot restores as empty, the other as sent", !/FAIL/.test(out) && SP.isEmpty(gd.slots[0]) && SP.info(gd.slots[1]).name === "ALPHA");
 
+// 5. the open slot (2) comes back empty: slot 1's project opens, not a blank one in slot 1's place (it was saved over it)
+const imgF = SP.toBackup({ presets: st.presets, slots: [st.slots[0], SP.emptySlot()] }, PB.MAGIC, PB.VERSION, PB.crc32);
+writeFileSync(join(dir, "f.bkp"), imgF);
+out = run("f.xy", [...SAVE, "expect slot 2", "restore out:f.bkp", "expect restore_rc 0", "wait 100", "expect slot 1", "expect tempo 140",
+                   "tap HOME", "spin K1 3", "wait 6000", "expect dirty 0", "backup out:g.bkp"]);
+const gg = SP.fromBackup(PB.parse(new Uint8Array(readFileSync(join(dir, "g.bkp")))).objs);
+check("the open slot emptied: the other's project opens, its patterns kept", !/FAIL/.test(out) && SP.info(gg.slots[0]).name === "ALPHA" &&
+      gg.slots[0].slice(1).every((d, k) => same(d, st.slots[0][k + 1])) && SP.isEmpty(gg.slots[1]));
+// 6. another firmware's project in a slot (the same keyboard; to SPIDER BLOODCLOT's, to BLOODCLOT SPIDER's): named as its
+//    own, left alone
+const as = (slot, flags) => [Uint8Array.from(slot[0], (v, i) => i === 4 ? v & 0x3F | flags : v), ...slot.slice(1)];
+const mine = i0.fw, other = as(st.slots[1], mine === "BLOODCLOT" ? 0x80 : 0x40);
+check("whose project: SPIDER's, BLOODCLOT's, LOOM's", ["SPIDER", "BLOODCLOT"].includes(mine) && ["SPIDER", "BLOODCLOT", "LOOM"]
+      .every((w, i) => SP.info(as(st.slots[1], [0x80, 0x40, 0][i])).fw === w) && SP.info(other).fw !== mine);
+const imgH = SP.toBackup({ presets: st.presets, slots: [st.slots[0], other] }, PB.MAGIC, PB.VERSION, PB.crc32);
+writeFileSync(join(dir, "h.bkp"), imgH);
+out = run("h.xy", [...SAVE, "expect slot 2", "restore out:h.bkp", "expect restore_rc 0", "wait 100", "expect holds2 2", "expect slot 1",
+                   "expect tempo 140", "tap HOME", "spin K1 3", "wait 6000", "expect dirty 0", "backup out:i.bkp"]);
+const gi = SP.fromBackup(PB.parse(new Uint8Array(readFileSync(join(dir, "i.bkp")))).objs);
+check("another firmware's project left as sent, byte for byte", !/FAIL/.test(out) && SP.sameSlot(gi.slots[1], other));
+
 console.log(bad ? `projects page: ${bad} FAILED` : "projects page: all passed");
 process.exit(bad ? 1 : 0);

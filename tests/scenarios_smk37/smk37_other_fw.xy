@@ -1,0 +1,58 @@
+# two firmwares, one keyboard (22 Dec 2026): a slot that holds another firmware's project (here BLOODCLOT's: SPIDER's own
+# save, its format flagged so) is not an empty one. It is not opened and not autosaved over; a new project takes the free
+# slot; SAVE TO asks, and says whose it is
+press HOME
+turn SELECT -5
+release HOME
+wait 200
+projsave 1 MINE
+foreign 1 0x40
+expect holds1 2
+expect holds2 0
+reboot
+wait 3000
+# slot 2 is free: the new project's
+expect tempo 120
+expect slot 2
+expect holds1 2
+press HOME
+turn SELECT 3
+release HOME
+wait 6000
+expect dirty 0
+expect holds2 1
+expect holds1 2
+# both another's: no slot, said at power-on and at the first change; nothing written until SAVE is asked and answered
+foreign 2 0x40
+listen
+reboot
+wait 3000
+said NO FREE SLOT
+expect slot 0
+listen
+press HOME
+turn SELECT 3
+release HOME
+wait 6000
+said NOT SAVED YET
+expect dirty 1
+expect holds1 2
+expect holds2 2
+listen
+tap SAVE
+wait 200
+said REPLACE BLOODCLOT PROJECT 1
+expect ask 1
+tap HOME
+wait 200
+expect ask 0
+expect holds1 2
+tap SAVE
+wait 200
+tap SEL
+wait 500
+expect holds1 1
+expect holds2 2
+expect slot 1
+expect dirty 0
+roundtrip

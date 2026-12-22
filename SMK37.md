@@ -78,6 +78,13 @@ clock was starting or stopping kept a tempo no project can have, and came back w
 sounds and mix; since 22 December 2026 such a project loads whole (its tempo brought inside 40..300) and none is saved
 like that. An arp's knobs are kept with the arp off.
 
+**Two firmwares, one keyboard.** The two project slots stay in the keyboard when you change firmware. SPIDER, BLOODCLOT
+and LOOM-SMK each open their own projects and leave the others' alone (SPIDER also opens LOOM-SMK's eight tracks, and
+saves them back as its six): a slot with another's shows whose it is (`Proj 1 (BLOODCLOT)`), a new project takes a free
+slot, and BT asks before it replaces one. With both slots taken the screen says NO FREE SLOT at power-on, and nothing is
+saved until you answer. To keep all of them, copy the projects to [the projects page](app/web/projects/index.html)'s
+library before you change firmware.
+
 **USB audio** (since 22 December 2026) is on the computer's clock: SPIDER's own runs at 44,117.6 Hz, and it resamples
 what it sends to the computer's 44,100. Before, a DAW that recorded SPIDER and played out through another interface had
 about 17 samples a second too many, and dropped them: clicks.

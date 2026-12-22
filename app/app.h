@@ -248,7 +248,10 @@ int project_mem_pct(void);              /* how full the patterns' room in flash 
 int project_load(int slot);             /* 0 = loaded; else defaults are in place */
 int project_save(int slot);             /* 0 = saved and verified; -1 = full / failed */
 void project_apply(void);               /* every value to the engine (boot, load) */
-int project_exists(int slot);
+int project_exists(int slot);            /* 0 empty, 1 one this firmware opens, 2 another firmware's (left alone) */
+const char *project_whose(int slot);     /* ("SPIDER", "BLOODCLOT", "LOOM", "newer": whose a slot's 2 is; else 0) */
+int project_free_slot(void);             /* the first empty slot, else PROJ_NOSLOT */
+int project_open_last(void);             /* power-on's: the slot used last (project_load's result) */
 int project_last_slot(void);            /* the slot saved or loaded last (0 when none holds a project) */
 int project_touch(int slot);            /* the loaded slot the last: its settings saved again, its count the next */
 int presets_load(void);
@@ -263,4 +266,5 @@ int ui_asking(void);                             /* a question is up (the host's
 void ui_say(const char *a, const char *b);
 #if BOARD_SMK37
 void ui_load_warn(void);                         /* patterns that did not load, said (power-on, a restore) */
+void ui_noslot_warn(void);                       /* no slot free at power-on (both another firmware's), said */
 #endif
