@@ -361,7 +361,7 @@ for (let p = 0; p < 16; p++) {
   const d = document.createElement("div");
   d.className = "pad ctl"; d.tabIndex = -1; d.setAttribute("role", "button");
   d.dataset.learn = "pad:" + p; d.dataset.name = "pad " + (p + 1);
-  d.setAttribute("aria-label", p < 8 ? `Pad ${p + 1}: mute T${p + 1}` : `Pad ${p + 1}: drum ${p - 7}`);
+  d.setAttribute("aria-label", `Pad ${p + 1}: ${p < 8 ? "drop" : "throw"} ${["DRUM", "BASS", "SKNK", "ORGN", "HORN", "VOX", "SIRN", "HAND"][p % 8]}`);
   d.innerHTML = `<span>${p + 1}</span>`;
   padBox.appendChild(d); padEls.push(d);
   d.addEventListener("pointerdown", (e) => {
