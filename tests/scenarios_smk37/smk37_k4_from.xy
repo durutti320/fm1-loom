@@ -1,0 +1,39 @@
+# SPIDER (22 Dec 2026): K4 (PRESETS) goes on from the sound the track has, not from the preset picked last on another
+# track: here from a poly's own sound, after a preset picked on the mono, and after a restart
+wait 300
+listen
+turn ALGO 1
+tap EDIT
+wait 60
+turn PRESET 3
+wait 60
+turn ALGO 1
+wait 60
+turn PRESET 1
+wait 60
+said 2/
+turn PRESET 1
+wait 60
+said 3/
+turn ALGO -1
+wait 60
+turn PRESET 1
+wait 60
+said 5/
+tap SAVE
+wait 1500
+reboot
+wait 3500
+tap EDIT
+wait 60
+turn PRESET 1
+wait 60
+said 6/
+# the list's PRESET starts on the track's sound too
+turn ALGO 1
+wait 60
+tap SEL
+wait 60
+row PRESET
+wait 60
+said juno string

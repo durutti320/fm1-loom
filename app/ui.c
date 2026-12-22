@@ -406,14 +406,20 @@ static int preset_apply(int trk, int i);
  * the message says what it is for and where: "PAD 3/16 MUSLIN PAD" (a user preset: "PRESET 17/18") */
 static void preset_step(int trk, int d)
 {
-    int eng = proj.trk[trk].par[TP_ENGINE], n = 0, at = -1, i, to, all;
+    int eng = proj.trk[trk].par[TP_ENGINE], n = 0, at = -1, named = -1, i, to, all;
     char a[16], b[24];
-    for (i = 0; i < presets_all(); i++)
+    for (i = 0; i < presets_all(); i++)               /* from the sound the track has, by its name (two of one name: the one
+                                                       * picked last); a name no preset has: from the one picked last */
         if (preset_engine(i) == eng) {
-            if (at < 0 && ((i < NPRESETS && name_is(PRESETS[i].name, proj.trk[trk].name)) || i == ui.preset_i))
+            const char *nm = i < NPRESETS ? PRESETS[i].name : user_presets[i - NPRESETS].name;
+            if (name_is(nm, proj.trk[trk].name) && (named < 0 || i == ui.preset_i))
+                named = n;
+            if (i == ui.preset_i)
                 at = n;
             n++;
         }
+    if (named >= 0)
+        at = named;
     if (!n) {
         say_no("NO PRESETS", "for this engine");
         return;
@@ -2612,6 +2618,12 @@ static void list_open(void)
     lst.sel = lst.top = 0;
     list_sec = 0;
     ui.pick_engine = proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE;
+    if (!is_aux(sel_trk()))                       /* PRESET starts on the sound the track has (its name a preset's) */
+        for (k = 0; k < NPRESETS; k++)
+            if (PRESETS[k].par[TP_ENGINE] == ui.pick_engine && name_is(PRESETS[k].name, proj.trk[sel_trk()].name)) {
+                ui.pick_preset = (uint16_t)k;
+                break;
+            }
     if (is_fx(sel_trk()))
         ui.pick_fx = proj.trk[sel_trk()].par[TP_ENGINE] % NFXPICK;
     if (fx_page(ui.page))
