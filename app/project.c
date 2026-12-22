@@ -562,13 +562,22 @@ static void keys_fix(uint8_t *p, int dev)
     }
 }
 
+#define TEMPO_LO 400u                                 /* a project's tempo, tenths of a BPM (the knob: 40 to 220) */
+#define TEMPO_HI 3000u
 static int settings_valid(settings_t *s)
 {
     int t, k;
     if (s->magic != PROJ_MAGIC || !FORMAT_OK(s->format))
         return 0;
-    if (s->tempo_x10 < 400u || s->tempo_x10 > 3000u || s->scene >= NSCENE || s->trk_sel >= NALLTRK)
-        return 0;
+    /* a stray value is mended, not a reason to lose the project (what came whole is a project): until 22 Dec 2026 one
+     * saved while a MIDI clock ran under 40 or over 300 BPM (a DAW starting or stopping) had such a tempo, and came
+     * back as a new project with its patterns: such a slot opens again now */
+    if (s->tempo_x10 < TEMPO_LO || s->tempo_x10 > TEMPO_HI)
+        s->tempo_x10 = s->tempo_x10 < TEMPO_LO ? TEMPO_LO : TEMPO_HI;
+    if (s->scene >= NSCENE)
+        s->scene = 0;
+    if (s->trk_sel >= NALLTRK)
+        s->trk_sel = 0;
     if (s->groove >= NGROOVE)
         s->groove = GR_SWING;
     s->name[NAME_LEN - 1] = 0;
@@ -590,7 +599,13 @@ static int settings_valid(settings_t *s)
         if (t < NTRK)
             for (k = 0; k < NTP; k++) {
                 const tp_info_t *i = tp_info_par(k, p);   /* the ranges depend on the player and LFO type */
-                if (i && (p[k] < i->lo || p[k] > i->hi))
+                if (i && !i->hi) {                    /* (a knob that means nothing as the track is: the arp's while the
+                                                       * player is off, the LFO's while it is off. Kept for when it is on
+                                                       * again: zeroed until 22 Dec 2026, so an arp turned on after a
+                                                       * restart ran at 1/4 with no range) */
+                    if (p[k] > 127)
+                        p[k] = i->def;
+                } else if (i && (p[k] < i->lo || p[k] > i->hi))
                     p[k] = i->def;
             }
     }
@@ -890,7 +905,7 @@ static void migrate_old(int fmt)
  * failed, 4 its check failed, 5 an eight-track one's unpacking or check; +10: the settings had loaded but no
  * patterns did; +20: the newest save's did not, an older save's did. Either way SPIDER leaves the slot alone (nothing
  * written over it until a SAVE chooses one), so a backup still holds what did not load */
-static uint8_t load_why, proj_load_why;
+static uint8_t load_why, proj_load_why, proj_load_slot;   /* (proj_load_slot: the slot it was, SAVE's first offer) */
 #if BOARD_SMK37
 static uint8_t proj_save_why;                         /* (SPIDER: the last save's read-back check, 0 good: stream_verify) */
 #endif
@@ -1088,6 +1103,7 @@ int project_load(int slot)
     packed_len = 0;
     load_format = PROJ_FORMAT;
     load_why = proj_load_why = 0;
+    proj_load_slot = (uint8_t)slot;
 #if NTRK == 6
     load_eight = 0;
 #endif
@@ -1230,7 +1246,10 @@ int project_save(int slot)
     }
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
-    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
+    {                                                 /* (a MIDI clock's can be anything: kept to what a load takes) */
+        float x = seq_tempo(&seq) * 10.0f + 0.5f;
+        proj.tempo_x10 = (uint16_t)(x < (float)TEMPO_LO ? (float)TEMPO_LO : x > (float)TEMPO_HI ? (float)TEMPO_HI : x);
+    }
     proj.clock = seq.clock;
     proj.send_notes = seq.send_notes;
     proj.metronome = seq.metronome;
@@ -1258,8 +1277,16 @@ static int project_write(int slot)
     rc = save_stream();
 #if BOARD_SMK37
     proj_save_why = 0;
-    if (rc == 0 && (proj_save_why = (uint8_t)stream_verify()) != 0)
-        rc = -4;                                  /* (NOT SAVED, with the check's code: ui.c save_project) */
+    for (int again = 0; rc == 0 && (proj_save_why = (uint8_t)stream_verify()) != 0; again++) {
+        if (again) {
+            rc = -4;                              /* (NOT SAVED, with the check's code: ui.c save_project) */
+            break;
+        }
+        for (int k = 0; k < NSTREAM; k++)         /* once more, every piece written again: a loop throw moved a pattern's
+                                                   * loop while it was packed, or a sector did not take what it was given */
+            stored_known[stream_obj[k]] = 0;
+        rc = stream_measure() ? -7 : save_stream();
+    }
 #endif
     if (rc == 0 && migrated == slot)
         migrated = 0xFF;                          /* (saved whole: this format now) */

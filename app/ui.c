@@ -74,11 +74,22 @@ static void say_no(const char *a, const char *b)
     ui.msg_until = plat_ms() + 2000u;
 }
 void ui_say(const char *a, const char *b) { say(a, b); }
-void ui_warn(const char *a, const char *b)       /* (a warning held 8 s: power-on's, app.c) */
+#if BOARD_SMK37
+/* the project's patterns did not load (project.c proj_load_why), said with why; its slot is left alone, and SAVE then
+ * offers that slot first (asked), not project 1 */
+static void say_load_why(void)
 {
-    say_no(a, b);
+    char t[16];
+    num_s(proj_load_why, s_cat(t, "load code "));
+    ui.pick_save = proj_load_slot;
+    say_no(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", t);
+}
+void ui_load_warn(void)                          /* power-on's, a restore's (app.c): held 8 s */
+{
+    say_load_why();
     ui.msg_until = plat_ms() + 8000u;
 }
+#endif
 const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /* (the header's: a kit's Key, Sends ...) */
 
 #define SONG_REP_DEF 4                           /* a song's first slot: four bars */
@@ -258,6 +269,19 @@ static void set_tp(int trk, int p, int v)
         }
     } else
         engine_set(trk, p, v);
+    if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v != PL_RAND) {   /* another player: a knob whose value it cannot
+                                                                * have starts from its default; an arp without a range (none
+                                                                * was ever set, or a load before 22 Dec 2026 zeroed them)
+                                                                * from all of its own */
+        const int fresh = v == PL_ARP && !par[TP_P3];
+        for (int i = TP_P1; i <= TP_AP4; i++) {
+            const tp_info_t *in = tp_info_par(i, par);
+            if (in->hi && (fresh || par[i] < in->lo || par[i] > in->hi)) {
+                par[i] = in->def;
+                engine_set(trk, i, par[i]);
+            }
+        }
+    }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v == PL_RAND) {
         static const uint8_t SD[8] = {64, 32, 32, 0, 0, 16, 0, 0};   /* note, pitch, rhythm, oct down, time, length, vel, gate */
         for (int i = 0; i < 8; i++) {                                /* a new random track makes a phrase at once */
@@ -813,7 +837,7 @@ static void step_toggle(int i)
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
 #if BOARD_SMK37
-                say_no("NO EFFECT YET", "play a key on PARA");
+                say_no("NO EFFECT", "play one on PARA");
 #else
                 say_no("NO EFFECT YET", "play a key on EDIT");
 #endif
@@ -3009,7 +3033,7 @@ static void weave_key(int k, int on)
         ui.wv_held &= (uint16_t)~m;
     seq.wv_live = (uint16_t)(ui.wv_held | ui.wv_latched);
     if (on && !wv_from(w))
-        say_no(TRACK_NAME[w], "no weave set: its ARP, Weave");
+        say_no(TRACK_NAME[w], BOARD_SMK37 ? "no weave: ARP sets one" : "no weave set: its ARP, Weave");
 }
 static void weave_set(int t, int from, int pat, int rule)
 {
@@ -3527,18 +3551,23 @@ static void do_load_proj(void)
     if (project_load(slot) != 0) {
         project_device_put();
 #if BOARD_SMK37
-        if (proj_load_why > 10u) {                   /* (its patterns did not load: the slot left alone) */
-            char w[16];
-            num_s(proj_load_why, s_cat(w, "load code "));
-            say_no(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", w);
-        } else
+        if (proj_load_why)                           /* (its patterns did not load: the slot left alone) */
+            say_load_why();
+        else
 #endif
         say_no(proj_slot >= NPROJ ? "OLD FORMAT" : "EMPTY SLOT", "defaults loaded");
     } else {
         project_device_put();
-        num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
-        say("LOADED", t);
-        project_touch(slot);                     /* (the slot loaded last opens at power-on) */
+#if BOARD_SMK37
+        if (proj_load_why)                       /* (an older save's patterns: said, and nothing written there) */
+            say_load_why();
+        else
+#endif
+        {
+            num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
+            say("LOADED", t);
+            project_touch(slot);                 /* (the slot loaded last opens at power-on) */
+        }
     }
     if (proj_slot < NPROJ)                       /* (an older format's project: project_load left no slot) */
         proj_slot = (uint8_t)slot;
@@ -4522,6 +4551,14 @@ static void sp_main(void)
         sp_cat(EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
     } else if (ui.page == P_SETUP) {
         char t[24];
+#if BOARD_SMK37
+        (void)t;
+        sp_text("mod wheel");
+        sp_cat(" ");
+        sp_text(lsmk_set_name(0));
+        sp_cat(", pedal ");
+        sp_text(lsmk_set_name(1));
+#else
         bt_audio_text(t);
         sp_text("BT audio");
         sp_cat(" ");
@@ -4531,6 +4568,7 @@ static void sp_main(void)
         sp_text("BT MIDI");
         sp_cat(" ");
         sp_text(t);
+#endif
     } else if (ui.page == P_STATUS) {
         sp_cat("audio load ");
         sp_int((int)plat_cpu_pct());
@@ -4547,6 +4585,14 @@ static void sp_main(void)
         sp_int((int)eng_guard_count);
         sp_cat(", dropouts ");
         sp_int((int)plat_xruns());
+#if BOARD_SMK37
+        {
+            char t[24];
+            usb_rec_text(t);
+            sp_cat(", USB audio ");
+            sp_text(t);
+        }
+#endif
     }
 }
 static int sp_list(void) { return lst.open && lst.n && !ui.card; }

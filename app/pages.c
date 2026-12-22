@@ -118,10 +118,15 @@ static uint16_t col_mix(uint16_t a, uint16_t b, uint32_t s)   /* a moved s/16 of
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_ENV, P_FILTER, P_ENV2, P_KITF, P_CHARACTER, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MASTER3, P_GLFO, P_SETUP,
        P_STATUS, NPAGES };
+#if BOARD_SMK37
+#define STATUS_NAME "Status"                         /* (SPIDER's builds are all development builds: its name as the guide has it) */
+#else
+#define STATUS_NAME "Debug"
+#endif
 static const char *const PAGE_NAME[NPAGES] = {"Arrange", "Song", "Steps", "Bar", "Engine", "Play", "Play 2", "Sub", "Envelope",
                                               "Filter", "Filter env", "Kit filter", "Character", "Sends", "FX I",
                                               "FX II", "Throws", "LFO", "LFO 2", "Players", "Players 2", "Hold", "Weave", "Mix",
-                                              "Master EQ", "Master color", "Master out", "LFO", "Setup", "Debug"};
+                                              "Master EQ", "Master color", "Master out", "LFO", "Setup", STATUS_NAME};
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
 static const char *const GLFO_SHAPE[NGS + 1] = {"off", "sine", "triangle", "saw up", "saw down", "square", "random"};
@@ -358,6 +363,7 @@ static const char *const ACTION_NAME[NACTIONS] = {
 };
 #if BOARD_SMK37
 static void lsmk_list_keys(void);                    /* (smk37.c: Setup's KEY VELOCITY rows) */
+static const char *lsmk_set_name(int what);          /* (smk37.c: MOD WHEEL as set, 1 PEDAL) */
 #endif
 static const char *const CLEAR_WHAT[3] = {"notes", "locks", "notes and locks"};
 /* a pick ALGORITHM sets at once (a setting: SEL only leaves the list), as against a choice SEL then carries out */
@@ -2385,7 +2391,7 @@ static void page_footer(char *t)
         return;
     }
     if ((ui.btn >> B_REC & 1u) && !home_held()) {   /* (playing, a sound page: the knobs record) */
-        s_cat(t, "KNOBS record motion|KEYS record notes");
+        s_cat(t, LOOKC ? "KNOBS motion|KEYS notes" : "KNOBS record motion|KEYS record notes");   /* (look C: a list's foot) */
         return;
     }
     if (ui.card) {
@@ -2855,8 +2861,10 @@ static void kc_value(int32_t x, int32_t y, int32_t w, const char *v, uint16_t c,
     else if (v[sp] && text_w(&FONT_XS, a) <= w) {
         cv_text(x, y, &FONT_XS, a, c);
         text_fit(x, y + 12, &FONT_XS, v + sp + 1, w, c);
-    } else
-        text_fit(x, y + (FONT_M.h - FONT_XS.h) / 2, &FONT_XS, v, w, c);
+    } else {                                         /* (nine letters, "character", "ping-pong": the cell's width) */
+        const int32_t more = text_w(&FONT_XS, v) > w ? 3 : 0;
+        text_fit(x - more, y + (FONT_M.h - FONT_XS.h) / 2, &FONT_XS, s_eq(v, "tambourine") ? "tambourin" : v, w + 2 * more, c);
+    }
 }
 static void draw_knobs_c(knob_t *k, int now_touch, uint32_t h)
 {
@@ -3516,6 +3524,7 @@ static void list_mix(int g)
 /* GLO's Setup and Debug: the FM-1's own settings, Bluetooth first */
 static void list_setup(int g)
 {
+#if !BOARD_SMK37                                     /* (no radio on the SMK-37: nothing of it listed) */
     static char bmid_t[24], baud_t[24];
     list_head("Bluetooth");
     list_add(ACTION_NAME[A_BT_MIDI], bt.midi ? "on" : "off", LK_PICK, A_BT_MIDI);   /* (two pairs: on / off, then
@@ -3525,6 +3534,7 @@ static void list_setup(int g)
     list_add(ACTION_NAME[A_BT_AUDIO], bt.want ? "on" : "off", LK_PICK, A_BT_AUDIO);
     bt_adev_text(baud_t);
     list_add(ACTION_NAME[A_BT_ADEV], baud_t, LK_ACTION, A_BT_ADEV);
+#endif
     list_head("USB and MIDI");
     list_add(ACTION_NAME[A_USB_AUDIO], USBA_NAME[proj.usb_full & 1u], LK_PICK, A_USB_AUDIO);
 #if FM1B_USB_HOST
@@ -3537,7 +3547,7 @@ static void list_setup(int g)
 #if BOARD_SMK37
     lsmk_list_keys();                                /* KEY VELOCITY, the last key's reading */
 #endif
-    list_head("LOOM-8");
+    list_head(APP_NAME);
     list_page_knobs(P_SETUP, 9u);                    /* LIGHTS, THEME */
     list_add(ACTION_NAME[A_LARGE_TYPE], !large_type() ? "off" : lt_ok ? "on" : "on: reinstall", LK_PICK, A_LARGE_TYPE);
     list_add(ACTION_NAME[A_AUTOSAVE], proj.rsv[2] & AUTOSAVE_OFF ? "off" : "on", LK_PICK, A_AUTOSAVE);
@@ -3701,9 +3711,12 @@ static void list_scroll(int open)
         t++;
     lst.top = (uint8_t)t;
 }
-static void list_paint(int32_t oy)
+static void list_paint(int32_t oy)               /* (in two goes: draw_list; what one cuts, the other draws) */
 {
     int32_t y = 1 - oy;
+#ifdef GFX_AUDIT
+    ga_goes = 1;
+#endif
     for (int i = lst.top; i < lst.n && y + oy - 1 + list_rh(i) <= LIST_VIS; y += list_rh(i), i++) {
         int32_t ty = cap_y(y, LIST_RH - 1, &FONT_S) - 1;   /* (descenders clear the foot) */
         int on = i == lst.sel, k = lst.row[i].kind;
@@ -3759,6 +3772,9 @@ static void list_paint(int32_t oy)
             cv_round(232, 1 + by - oy, 4, bh, 2, K_FAINT);
         }
     }
+#ifdef GFX_AUDIT
+    ga_goes = 0;
+#endif
 }
 static void draw_list(void)
 {
@@ -3978,7 +3994,7 @@ static void draw_song(void)
         return;
     if (!sg->len) {
         text_c(120, LY(40, 18), &FONT_B, "No scenes in the song yet", K_TEXT);
-        text_c(120, LY(62, 48), LY(&FONT_S, F_CAP), ui.scene_pg ? "White keys add scenes 17 to 32" : "White keys add scenes 1 to 16", K_DIM);
+        text_c(120, LY(62, 48), LY(LOOKC ? F_CAP : &FONT_S, F_CAP), ui.scene_pg ? "White keys add scenes 17 to 32" : "White keys add scenes 1 to 16", K_DIM);
         cv_blit(0, MAIN_Y);
         return;
     }
@@ -4160,7 +4176,8 @@ static void steps_head(int trk, char *nm, char *t)
                                                      * player: no notes held for its steps) */
             if (i)
                 e = s_cat(e, " ");
-            e = note_name(nt[i], e);
+            e = LOOKC && n > (is_aux(trk) ? 5 : 6) ? s_cat(e, NOTE_NAME[nt[i] % 12]) : note_name(nt[i], e);   /* (look C:
+                                                     * past six, or five after "chord: ", no octaves: they all fit) */
         }
     }
 }
@@ -5122,7 +5139,7 @@ static void brain_large(const uint8_t *p, int key, int sc, int deg, int src)
         } else {
             s_cat(s_cat(t, TRACK_NAME[src - 1]), "'s notes set the chord:");
             cv_text(12, 29, F_CAP, t, K_DIM);
-            cv_text(12, 41, F_CAP, "chords, a bass line; it follows nothing", K_DIM);
+            cv_text(12, 41, F_CAP, LOOKC ? "chords, a bass line: it leads" : "chords, a bass line; it follows nothing", K_DIM);
         }
         cy = 58;
     } else {
@@ -5153,7 +5170,7 @@ static void brain_large(const uint8_t *p, int key, int sc, int deg, int src)
                 text_r(r, 30, &FONT_XS, cb, K_FAINT);
             }
         }
-        cv_text(12, 36, F_CAP, src ? "tracks that follow; the chords' in its colour" : "tracks that follow", K_DIM);
+        cv_text(12, 36, F_CAP, src ? (LOOKC ? "these follow; in colour: the chords" : "tracks that follow; the chords' in its colour") : "tracks that follow", K_DIM);
         cy = 52;
     }
     for (int i = 0; i < NTRK; i++) {                 /* (as today's: 22 px, 27 apart) */
@@ -5228,7 +5245,7 @@ static void draw_brain(void)
         } else {
             s_cat(s_cat(t, TRACK_NAME[src - 1]), "'s notes set the chord:");
             cv_text(12, 34, &FONT_XS, t, K_DIM);
-            cv_text(12, 48, &FONT_XS, "chords, a bass line; it follows nothing", K_DIM);
+            cv_text(12, 48, &FONT_XS, LOOKC ? "chords, a bass line: it leads" : "chords, a bass line; it follows nothing", K_DIM);
         }
     } else {
         e = s_cat(t, "degree ");
@@ -5251,14 +5268,14 @@ static void draw_brain(void)
             text_r(230, 44, &FONT_XS, cb, K_FAINT);
         }
         if (p[TP_E4])
-            text_r(230, LY(48, 34), &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, LY(48, 34), &FONT_XS, "link", K_FAINT);
+            text_r(230, LY(57, 34), &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, LY(57, 34), &FONT_XS, "link", K_FAINT);
     }
     {   /* large type, Follow: "tracks that / follow" at the chips' left (the lines above taken) */
         int side = LARGE && ui.page == P_SUB;
         if (side)
             cv_text(4, 60, F_CAP, "tracks that", K_DIM), cv_text(4, 69, F_CAP, src ? "follow:" : "follow", K_DIM);
         else
-            cv_text(12, LY(70, 48), F_CAP, src ? "tracks that follow; the chords' in its colour" : "tracks that follow", K_DIM);
+            cv_text(12, LY(70, 48), F_CAP, src ? (LOOKC ? "these follow; in colour: the chords" : "tracks that follow; the chords' in its colour") : "tracks that follow", K_DIM);
     }
     for (int i = 0; i < NTRK; i++) {
         int32_t x = 12 + i * 27;
@@ -5295,10 +5312,13 @@ static void draw_punch(void)
         int on = fx < PX_MEL ? (dm >> fx & 1u) : (mm >> (fx - PX_MEL) & 1u);
         if (!on || !PX_VALID(fx))
             continue;
+        const char *nm = PUNCH_NAME[fx & 15];
+        if (n && (s_len(t) + 2u + s_len(nm) >= sizeof t ||   /* (as many names as fit; the keys below show them all) */
+                  text_w(&FONT_XS, t) + text_w(&FONT_XS, ", ") + text_w(&FONT_XS, nm) > 220))
+            break;
         if (n++)
             e = s_cat(e, ", ");
-        if (s_len(t) < 40)
-            e = s_cat(e, PUNCH_NAME[fx & 15]);
+        e = s_cat(e, nm);
     }
     if (!n)
         s_cat(t, "hold a key for an effect");
@@ -5647,7 +5667,7 @@ static void draw_key_filter(void)
     cv_rect(x0, y0 + hh, w, 1, K_LINE);
     if (ft == DF_OFF) {
         cv_rect(x0, y0 + 22, w, 2, K_DIM);
-        s_cat(s_cat(t, DL_SOUND_NAME[key]), ": no filter, PRESET picks one");
+        s_cat(s_cat(t, LOOKC ? "" : DL_SOUND_NAME[key]), LOOKC ? "no filter: PRESET picks one" : ": no filter, PRESET picks one");
         text_fit(x0, y0 + hh + 3, LY(&FONT_XS, F_CAP), t, w, K_DIM);
         cv_blit(0, MAIN_Y);
         return;
@@ -5790,7 +5810,7 @@ static void draw_filter(void)
     cv_rect(x0, y0 + hh, w, 1, K_LINE);
     if (is_drum(trk) && !dyn) {                      /* the kit's bus filter, switched off */
         cv_rect(x0, y0 + 22, w, 2, K_DIM);
-        cv_text(x0, y0 + hh + 3, &FONT_XS, "all keys: no bus filter, PRESET turns it on", K_DIM);
+        cv_text(x0, y0 + hh + 3, &FONT_XS, LOOKC ? "kit filter off: PRESET turns it on" : "all keys: no bus filter, PRESET turns it on", K_DIM);
         cv_blit(0, MAIN_Y);
         return;
     }
@@ -6018,7 +6038,7 @@ static void draw_players(void)
         if (!pr->nheld)
             e = s_cat(e, "-");
     }
-    text_fit(12, LY(48, ty), LY(&FONT_S, &FONT_XS), t, 216, K_TEXT);
+    text_fit(12, LY(48, ty), LY(LOOKC && text_w(&FONT_S, t) > 216 ? &FONT_XS : &FONT_S, &FONT_XS), t, 216, K_TEXT);
     {   /* the keys as they are under the hands (F3 .. G5 at this octave): down (held, or latched by hold) in the track's
          * ink, the notes the player sounds now bright, the strum's chord marked under its keys (large type: shorter) */
         int base = KEY_BASE + ui.oct * 12, wi = 0;
@@ -6051,7 +6071,7 @@ static void draw_players(void)
             }
         for (int i = 0; i < pr->nheld && i < 16; i++)    /* a held note off these keys (another octave): an arrow */
             if (pr->held[i] < base || pr->held[i] >= base + 27)
-                cv_text(pr->held[i] < base ? 0 : 232, y0 + 16, &FONT_XS, pr->held[i] < base ? "<" : ">", ink);
+                cv_text(pr->held[i] < base ? LOOKC : 232, y0 + 16, &FONT_XS, pr->held[i] < base ? "<" : ">", ink);
     }
     cv_blit(0, MAIN_Y);
 }
@@ -6102,7 +6122,7 @@ static void draw_step_pool(void)
                 any = 1;
             }
     }
-    text_fit(12, 24, &FONT_S, t, 216, K_TEXT);
+    text_fit(12, 24, LOOKC && text_w(&FONT_S, t) > 216 ? &FONT_XS : &FONT_S, t, 216, K_TEXT);
     {
         int base = KEY_BASE + ui.oct * 12, wi = 0;
         int32_t wx[27], y0 = 48, wh = 44, bh = 27, ww = 13;
@@ -6170,7 +6190,7 @@ static void draw_step_chord(void)
         }
     if (!any)
         e = s_cat(e, "-");
-    text_fit(12, 24, &FONT_S, t, 216, K_TEXT);
+    text_fit(12, 24, LOOKC && text_w(&FONT_S, t) > 216 ? &FONT_XS : &FONT_S, t, 216, K_TEXT);
     {
         int base = KEY_BASE + ui.oct * 12, wi = 0;
         int32_t wx[27], y0 = 48, wh = 44, bh = 27, ww = 13;
@@ -6439,34 +6459,60 @@ static void draw_setup(void)
     uint32_t h = hash_u(2166136261u + proj.clock, 0x5E700u | (uint32_t)proj_slot | (uint32_t)proj.usb_full << 4 | (uint32_t)seq.ext << 8 |
                                           (uint32_t)proj.rsv[0] << 12 | (uint32_t)proj.send_notes << 17 |
                                           (uint32_t)proj.rsv[1] << 20 | (uint32_t)(proj.rsv[2] & AUTOSAVE_OFF) << 26);
+#if BOARD_SMK37                                      /* (no radio on the SMK-37: its own two settings in their rows) */
+    static const char *const RA = "mod wheel", *const RD = "pedal";
+    s_cat(ta, lsmk_set_name(0));
+    s_cat(td, lsmk_set_name(1));
+#else
+    static const char *const RA = "BT audio", *const RD = "BT MIDI";
     bt_audio_text(ta);
     bt_dev_text(td, "on", "off");
+#endif
     h = hash_s(hash_s(h, ta), td);
     if (!begin_main(h))
         return;
     if (LARGE) {                                     /* large type: the rows the knobs under them do not show (clock,
                                                       * notes, theme: their values right there), at 15 px */
         setup_f = &LFONT_S;
-        setup_row(1, "tempo from", seq.ext ? "MIDI clock in" : "LOOM-8");
+        setup_row(1, "tempo from", seq.ext ? "MIDI clock in" : APP_NAME);
         setup_row(17, "USB audio", USBA_NAME[proj.usb_full & 1u]);
         setup_row(33, "autosave", proj.rsv[2] & AUTOSAVE_OFF ? "off: SAVE saves" : "on");
-        setup_row(49, "BT audio", ta);
-        setup_row(65, "BT MIDI", td);
+        setup_row(49, RA, ta);
+        setup_row(65, RD, td);
         setup_f = 0;
         cv_blit(0, MAIN_Y);
         return;
     }
-    setup_row(2, "tempo from", seq.ext ? "MIDI clock in" : "LOOM-8");
+    setup_row(2, "tempo from", seq.ext ? "MIDI clock in" : APP_NAME);
     setup_row(16, "clock", CLOCK_ROW[proj.clock % SEQ_NCLK]);
     setup_row(30, "sends notes", proj.send_notes ? "yes" : "no");
     setup_row(44, "USB audio", USBA_NAME[proj.usb_full & 1u]);
     setup_row(58, "autosave", proj.rsv[2] & AUTOSAVE_OFF ? "off: SAVE saves" : "on");
     setup_row(72, "theme", THEME_OF_PROJ()->name);
-    setup_row(86, "BT audio", ta);
-    setup_row(100, "BT MIDI", td);
+    setup_row(86, RA, ta);
+    setup_row(100, RD, td);
     cv_blit(0, MAIN_Y);
 }
 static uint32_t status_peak;                          /* the highest peak shown since the screen reader said it (ui.c) */
+#if BOARD_SMK37
+/* the USB recording's health, followed from every page (app.c app_frame, plat_usb_audio_stat): is a computer taking
+ * it, the breaks in what was sent since it began, for how long. No gaps and clicks in the recording: the computer's */
+static uint32_t usb_gaps, usb_secs;
+static uint8_t usb_rec;
+static void usb_rec_text(char *t)
+{
+    char *e = t;
+    if (!usb_rec) {
+        s_cat(t, "not in use");
+        return;
+    }
+    if (usb_gaps)
+        e = s_cat(num_s(usb_gaps, e), usb_gaps == 1u ? " gap in " : " gaps in ");
+    else
+        e = s_cat(e, "no gaps in ");
+    e = usb_secs < 600u ? s_cat(num_s(usb_secs, e), " s") : s_cat(num_s(usb_secs / 60u, e), " min");
+}
+#endif
 static void draw_status(void)
 {
     char t[24], *e;
@@ -6475,6 +6521,9 @@ static void draw_status(void)
         status_peak = peak;
     uint32_t h = hash_u(2166136261u, 0x57A00u | cpu | peak << 8 | (uint32_t)eng_voices << 16 | (uint32_t)eng_voices_max << 24);
     h = hash_u(h, xr ^ eng_guard_count << 8 ^ (uint32_t)engine_core2_state() << 28 ^ (uint32_t)d909_res_ok() << 31);
+#if BOARD_SMK37
+    h = hash_u(h, usb_rec ? usb_gaps << 12 ^ (usb_secs + 1u) : 0u);
+#endif
     if (!begin_main(h))
         return;
     if (LARGE)                                       /* (large type: the debug build's seven rows at 12 px) */
@@ -6500,8 +6549,16 @@ static void draw_status(void)
         num_s(xr, t);
         setup_row(66, "dropouts", t);
     }
+#if BOARD_SMK37                                      /* (SPIDER: the recording over USB, and which build this is: the
+                                                      * commit on the download's page. No resource region on the SMK-37:
+                                                      * "909 cymbals: missing, reinstall" asked for what no install has) */
+    usb_rec_text(t);
+    setup_row(LY(82, 53), "USB audio", t);
+    setup_row(LY(98, 66), "build", APP_VERSION[0] == 'D' ? LOOM_BUILD_NAME : APP_VERSION);
+#else
     setup_row(LY(82, 53), "version", APP_VERSION);
     setup_row(LY(98, 66), "909 cymbals", d909_res_ok() ? "there" : "missing: reinstall");
+#endif
     setup_f = 0;   /* (the resource region: the
                                                                                      * installer writes them) */
     cv_blit(0, MAIN_Y);
@@ -6559,7 +6616,8 @@ static void ink_follow(void)                         /* another track: its ink, 
 static void weave_row(int32_t y, const char *label, uint16_t lc, const tpat_t *p, const tpat_t *a,
                       const tpat_t *b, int ka, int kb, int rule, uint16_t ca, uint16_t cb, int bar)
 {
-    cv_text(8, y - LARGE, LY(&FONT_XS, F_CAP), label, lc);   /* (large type: the label small, as the cells) */
+    cv_text(LOOKC && text_w(&FONT_XS, label) > 45 ? 4 : 8, y - LARGE, LY(&FONT_XS, F_CAP), label, lc);   /* (large type: the
+                                                      * label small, as the cells; look C: "THROW P3" clear of them) */
     for (int j = 0; j < 16; j++) {               /* the bar shown (OCT): steps bar * 16 .., a shorter pattern round again */
         int32_t x = 54 + j * 11;
         int i = bar * 16 + j;
@@ -6607,6 +6665,8 @@ static void draw_weave(void)
         cv_text(8, 2, &FONT_B, t, K_TEXT);
     e = s_cat(s_cat(t, "by "), WEAVE_NAME[r]);
     e = s_cat(e, ": ");
+    if (LOOKC)                                       /* (look C: its RULE knob says which; the words then fit) */
+        e = t, *e = 0;
     if (r == WV_BARS || r == WV_STEPS) {             /* in words, with their names */
         e = s_cat(s_cat(e, r == WV_BARS ? "a bar of " : "a step of "), an);
         s_cat(s_cat(e, ", then "), bn);
@@ -6634,7 +6694,8 @@ static void draw_weave(void)
     else if ((seq.wv_live | seq.wv_rec) >> trk & 1u)
         s_cat(t, "weaving now");
     else
-        num_s((uint32_t)trk + 1u, s_cat(t, "plays while the WEAVE track's white key ")), s_cat(t + s_len(t), " is on");
+        num_s((uint32_t)trk + 1u, s_cat(t, LOOKC ? "on: WEAVE's white key " : "plays while the WEAVE track's white key ")),
+            s_cat(t + s_len(t), LOOKC ? "" : " is on");
     text_fit(8, LY(98, 64), F_CAP, t, LY(228, 160), !wv_cued(trk) || (seq.wv_live | seq.wv_rec) >> trk & 1u ? K_NOW : K_DIM);
     cv_blit(0, MAIN_Y);
 }
@@ -6668,7 +6729,7 @@ static void draw_weave_play(void)
         } else
             text_c(x + 21, LY(y + 22, y + 16), F_CAP, "-", K_FAINT);
     }
-    cv_text(8, LY(99, 66), F_CAP, !any ? "no weaves yet: set one on a track's ARP"
+    cv_text(8, LY(99, 66), F_CAP, !any ? (LOOKC ? "no weaves yet: a track's ARP sets one" : "no weaves yet: set one on a track's ARP")
                              : proj.trk[AUX_WEAVE].par[TP_E1] ? "latch: a tap on, a tap off" : "a key held: that track weaves",
             K_DIM);
     cv_blit(0, MAIN_Y);

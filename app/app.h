@@ -261,4 +261,6 @@ void ui_redraw(void);
 int ui_dirty(void);
 int ui_asking(void);                             /* a question is up (the host's expect ask) */
 void ui_say(const char *a, const char *b);
-void ui_warn(const char *a, const char *b);  /* a warning held 8 s (power-on: patterns that did not load) */
+#if BOARD_SMK37
+void ui_load_warn(void);                         /* patterns that did not load, said (power-on, a restore) */
+#endif

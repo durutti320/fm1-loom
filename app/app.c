@@ -4,6 +4,7 @@
  * (gfx_loom.c), the engine (engine.c; the DSP and the sequencer in dsp/ and seq/, their own -O2 units), the project
  * (project.c), the pages (pages.c), the input (ui.c), the user sample bank over USB (samples.c), and on the FM-1 its
  * platform extras (plat_loom.c: the second core, the profiler's clock, the supplies). */
+#include "loom_build.h"                             /* LOOM_BUILD_NAME (tools/gen_build.py) */
 #include "res.c"                                    /* the resource region's sections (fm1-base plat_res) */
 #include "gfx_loom.c"
 #include "engine.c"
@@ -164,14 +165,13 @@ static void usb_host_poll(void)
 void app_frame(void)
 {
 #if BOARD_SMK37
-    if (!boot_told && plat_ms() - boot_t >= 2500u) {   /* (after the power-on's own screens: held 8 s) */                                    /* (power-on: patterns that did not load said, with why: project.c) */
+    if (!boot_told && plat_ms() - boot_t >= 2500u) {   /* (power-on, once its own screens are gone: patterns that did
+                                                     * not load said, with why, for 8 s: project.c) */
         boot_told = 1;
-        if (proj_load_why) {
-            char t[16];
-            num_s(proj_load_why, s_cat(t, "load code "));
-            ui_warn(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", t);
-        }
+        if (proj_load_why)
+            ui_load_warn();
     }
+    usb_rec = (uint8_t)plat_usb_audio_stat(&usb_gaps, &usb_secs);   /* (followed from every page: the Status page) */
 #endif
     plat_usb_audio_full(proj.usb_full);             /* Setup's USB AUDIO: follows the knob, or full */
     usb_host_poll();
@@ -213,8 +213,16 @@ void app_backup_hold(int on) { store_held = (uint8_t)(on != 0); }
 void app_backup_restored(void)
 {
     memset(stored_known, 0, sizeof stored_known);  /* (what project.c knew of the flash is stale) */
-    if (project_load(proj_slot) != 0)
+    if (project_load(proj_slot) != 0
+#if BOARD_SMK37
+        && !proj_load_why                           /* (patterns that do not load: their slot left alone, project.c) */
+#endif
+    )
         proj_slot = 0;
+#if BOARD_SMK37
+    boot_told = 0;                                  /* (said, as at power-on) */
+    boot_t = plat_ms();
+#endif
     presets_load();
     after_load();
     ui.dirty = 0;

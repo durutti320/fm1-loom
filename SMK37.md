@@ -71,9 +71,26 @@ cymbals), **909 mix** (its samples, other toms and bells), **analog** (LOOM-8's 
 **electro**, **tight**, **dry**, **dusty**, **rubber**, **metal**, **crushed**. They are LOOM-8's Loom, Nylon .. Twill
 (the FM-1's build keeps those names; `tools/gen_kits.py SPIDER_NAME`). A track takes its kit's name.
 
+**Saving.** BT saves; the screen says SAVED only once the project has been read back from the flash and is the same
+(a write that fails is tried once more, then NOT SAVED). If a slot does not load at power-on the screen says which and
+why for 8 seconds, the slot is left as it is, and BT asks before it writes over it. A project saved while a DAW's
+clock was starting or stopping kept a tempo no project can have, and came back with its patterns but a new project's
+sounds and mix; since 22 December 2026 such a project loads whole (its tempo brought inside 40..300) and none is saved
+like that. An arp's knobs are kept with the arp off.
+
+**USB audio** (since 22 December 2026) is on the computer's clock: SPIDER's own runs at 44,117.6 Hz, and it resamples
+what it sends to the computer's 44,100. Before, a DAW that recorded SPIDER and played out through another interface had
+about 17 samples a second too many, and dropped them: clicks.
+
+**Status** (GLOBE's last page). **USB audio**: while a computer records or monitors SPIDER, the breaks there have been
+in what SPIDER sent since it began ("no gaps in 83 s", "12 gaps in 11 min"): with no gaps, a click in the recording was
+made on the computer. **build**: this firmware's date and commit ("22 Dec 1a2b3c4"; a + after it: a build of
+uncommitted changes).
+
 Not on the SMK-37: TRS MIDI IN (the SMK's jack is a MIDI output; its pin is a key row there). MIDI in works over USB.
 LOOM-8's Bluetooth (MIDI and audio) and its USB MIDI host are off in the SMK-37 build for now: the SMK's radio, and
-where its flash could keep pairing records, are not yet checked on the device (`app/fm1.toml`, the `smk37_` keys).
+where its flash could keep pairing records, are not yet checked on the device (`app/fm1.toml`, the `smk37_` keys);
+Setup leaves them out and shows MOD WHEEL and PEDAL in their place.
 
 ## DAW mode (MIDI controller)
 

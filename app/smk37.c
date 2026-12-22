@@ -796,6 +796,7 @@ static void lsmk_mw_step(int d)                 /* MOD WHEEL: the next mode (a m
     lsmk.mw_last = (uint8_t)plat_modw();
     lsmk_daw_dirty();
 }
+static const char *lsmk_set_name(int what) { return what ? PD_NAME[daw_pd % PD_N] : MW_NAME[daw_mw % MW_N]; }
 static void lsmk_list_keys(void)                /* Setup (pages.c list_setup): the last key, then KEY VELOCITY (the line
                                                  * above the row: in sight while the row is picked) */
 {
@@ -1806,7 +1807,7 @@ static void lsmk_daw_draw(void)
             cv_text(12, 60, &FONT_S, u, K_TEXT);
         } else if (ld.sel == 0xFFu) {
             text_c(120, 16, &FONT_B, "A USB MIDI controller", K_TEXT);
-            text_c(120, 40, &FONT_XS, "LOOM-8 plays what comes in (MIDI IN)", K_DIM);
+            text_c(120, 40, &FONT_XS, APP_NAME " plays what comes in (MIDI IN)", K_DIM);
         } else {
             uint32_t full = ld.sel == DAW_PITCH && daw_ent(DAW_PITCH).type == DT_BEND ? 16383u : 127u, v = ld.sel_v;
             lsmk_daw_name(ld.sel, t);
@@ -2136,7 +2137,7 @@ static void lsmk_daw_set(int on)
     ui_redraw();
     lsmk_daw_dirty();
     if (!on)
-        say("LOOM-8", "< + > for DAW mode");
+        say(APP_NAME, "< + > for DAW mode");
 }
 
 /* every frame, before LOOM-8's: 1 = DAW mode had it */
