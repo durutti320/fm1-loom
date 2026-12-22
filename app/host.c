@@ -17,6 +17,7 @@
  *   projnew                      a new project (Setup's NEW PROJECT)
  *   projsave SLOT [NAME]         the project saved into slot SLOT (1..3), named NAME ('_' for a space) if given
  *   storesave FILE, storeload FILE   the simulated flash's store to a file, and back (an old build's projects)
+ *   storepoke OBJ AT X               a stored object's byte AT XORed with X (a broken copy)
  *   cores N                      the second core on (1) or off (0): its job then runs in place
  *   passkey N                    a Bluetooth pairing waits for code N (the header shows it; -1 none)
  *   samples FILE                 the user sample bank from FILE (an image from tools/loom_samples.py build), as an
@@ -489,6 +490,17 @@ int app_expect(const char *what, int *got)
         *got = ui_dirty();
     else if (!strcmp(what, "ask"))
         *got = ui_asking();
+    else if (!strncmp(what, "trigs", 5) && strchr(what, '.')) {   /* trigsT.P: the steps with notes in track T's
+                                                     * pattern P (both from 1) */
+        const tpat_t *tp = pat_of(atoi(what + 5), atoi(strchr(what, '.') + 1));
+        *got = 0;
+        for (int i = 0; tp && i < NSTEP; i++)
+            *got += step_on(&tp->st[i], atoi(what + 5) - 1);
+    }
+    else if (!strcmp(what, "slot"))                 /* the slot open, from 1 (0: none, so nothing is autosaved) */
+        *got = proj_slot < NPROJ ? proj_slot + 1 : 0;
+    else if (!strcmp(what, "holds1") || !strcmp(what, "holds2"))   /* a slot: 0 empty, 1 this firmware's, 2 another's */
+        *got = project_exists(what[5] - '1');
     else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
         *got = project_mem_pct();
     else if (!strcmp(what, "tempo"))
@@ -1669,6 +1681,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             host_die("upgrade9: not saved", a);
         printf("upgrade9: slot %d made format %u (%d lanes)\n", slot + 1, PROJ_FORMAT, nl);
     }
+    else if (!strcmp(cmd, "storepoke")) {          /* storepoke OBJ AT X: the simulated flash's object OBJ, its byte
+                                                     * AT XORed with X (a stored copy broken: the load's fallbacks) */
+        unsigned o = 0, at = 0, x = 0;
+        store_ready();
+        if (sscanf(plat_host_line, "%*s %u %u %u", &o, &at, &x) != 3 || o >= OBJ_NOBJ || store_len[o] <= (int32_t)at)
+            host_die("storepoke: OBJ AT X, inside a stored object", a);
+        store[o][at] ^= (uint8_t)x;
+    }
     else if (!strcmp(cmd, "storesave") || !strcmp(cmd, "storeload")) {   /* storesave FILE / storeload FILE: the
                                                      * simulated flash's store objects to a file and back (an old
                                                      * build's projects, for the migrations' tests) */
@@ -1697,6 +1717,70 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             }
         }
         fclose(f);
+    }
+    else if (!strcmp(cmd, "roundtrip")) {          /* roundtrip [SLOT]: stopped, the project saved (into slot 1.., else
+                                                     * the open one, else 1), then loaded over a RAM of 0xAA: the patterns
+                                                     * and the settings must come back byte for byte (as a load clamps) */
+        static patterns_t p0;
+        static settings_t s0;
+        int slot = a[0] ? atoi(a) - 1 : proj_slot < NPROJ ? proj_slot : 0, rc;
+        const uint8_t *x = (const uint8_t *)&p0, *y = (const uint8_t *)&pats;
+        uint32_t i, n = 0, at = 0;
+        engine_transport(0);
+        seq.rec = seq.rec_wait = 0;
+        rc = project_save(slot);
+        if (rc) {
+            printf("FAIL roundtrip: not saved, %d\n", rc);
+            host_fails++;
+            return 1;
+        }
+        patterns_clamp();
+        p0 = pats;
+        s0 = proj;
+        memset(&pats, 0xAA, sizeof pats);
+        memset(proj.trk, 0xAA, sizeof proj.trk);
+        rc = project_load(slot);
+        for (i = 0; i < sizeof pats; i++)
+            if (x[i] != y[i] && !n++)
+                at = i;
+        if (rc || n)
+            printf("FAIL roundtrip: load %d (why %d), %u pattern bytes differ, the first at %u (T%u P%u +%u): %u, was %u\n", rc,
+                   (int)proj_load_why, (unsigned)n, (unsigned)at, (unsigned)(at / sizeof pats.pat[0] + 1u),
+                   (unsigned)(at % sizeof pats.pat[0] / sizeof pats.pat[0][0] + 1u), (unsigned)(at % sizeof pats.pat[0][0]), y[at], x[at]);
+        host_fails += rc || n;
+        x = (const uint8_t *)&s0;
+        y = (const uint8_t *)&proj;
+        for (i = 0, n = 0; i < sizeof proj; i++)
+            if (x[i] != y[i] && !n++)
+                at = i;
+        if (n && getenv("RT_VERBOSE"))
+            for (i = 0; i < sizeof proj; i++)
+                if (x[i] != y[i]) {
+                    uint32_t t = i < SET_HDR ? 0u : (i - (uint32_t)SET_HDR) / (uint32_t)sizeof(trk_t);
+                    uint32_t k = i < SET_HDR ? i : (i - SET_HDR) % sizeof(trk_t);
+                    const tp_info_t *in = i < SET_HDR || k >= NTP ? 0 : tp_info_par((int)k, proj.trk[t].par);
+                    printf("  T%u +%u: %u, was %u  (%s %d..%d def %d)\n", (unsigned)t + 1u, (unsigned)k, y[i], x[i],
+                           in && in->name ? in->name : "?", in ? in->lo : 0, in ? in->hi : 0, in ? in->def : 0);
+                }
+        if (n) {
+            uint32_t t = at < SET_HDR ? 0u : (at - (uint32_t)SET_HDR) / (uint32_t)sizeof(trk_t);
+            printf("FAIL roundtrip: %u settings bytes differ, the first at %u (T%u +%u): %u, was %u\n", (unsigned)n, (unsigned)at,
+                   (unsigned)t + 1u, (unsigned)(at < SET_HDR ? at : (at - SET_HDR) % sizeof(trk_t)), y[at], x[at]);
+            host_fails++;
+        }
+        after_load();
+        ui.dirty = 0;
+    }
+    else if (!strcmp(cmd, "foreign")) {            /* foreign SLOT FLAGS: the project saved there marked another firmware's
+                                                    * (its format's flags: 0x40 BLOODCLOT, 0x80 SPIDER, 0 LOOM's) */
+        static uint8_t o[4096];
+        int slot = atoi(a) - 1, n = slot < 0 || slot >= NPROJ ? 0 : plat_store_load(OBJ_PROJ(slot, 0), o, sizeof o);
+        if (n < 8 || get32(o) != PROJ_MAGIC)
+            host_die("foreign: no project in slot", a);
+        o[4] = (uint8_t)((o[4] & 0x3Fu) | (uint32_t)strtoul(b, 0, 0));
+        if (plat_store_save(OBJ_PROJ(slot, 0), o, (uint32_t)n) != 0)
+            host_die("foreign: not saved, slot", a);
+        memset(stored_known, 0, sizeof stored_known);
     }
     else if (!strcmp(cmd, "projsave")) {           /* projsave SLOT [NAME]: saved into slot 1..3 (as SAVE there) */
         int slot = atoi(a) - 1;

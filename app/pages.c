@@ -2771,6 +2771,8 @@ static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", 
         s_cat(e, " (open)");
     else if (!project_exists(slot))
         s_cat(e, " (empty)");
+    else if (project_whose(slot))                /* (another firmware's, on the same keyboard) */
+        s_cat(s_cat(s_cat(e, " ("), project_whose(slot)), ")");
 }
 /* the kits (a kit track's SELECT list): the factory kits (Loom, then tools/gen_kits.py's), then the
  * user's (project.c user_kit_name) */

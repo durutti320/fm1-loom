@@ -28,6 +28,10 @@ smk37_usb_product = "LOOM-8 SMK-37"
 smk37_ble = false
 smk37_bt_audio = false
 smk37_usb_host = false
+smk37_usb_audio_channels = 2           # the master alone, and on the computer's clock (the next line, stereo only): the
+smk37_usb_audio_in_host_clock = true   # SMK sends audio but takes none, so a computer always plays out through another
+                                       # device with a clock of its own; at the SMK's own 44,117.6 Hz a take slipped
+                                       # about 17 samples a second (clicks). The tracks on 3..10 wait for a resampler of ten channels
 smk37_resources = ""                   # (no resource region on the SMK-37 yet: its store has no 88 KB to spare; the 909
                                        # cymbals are silent there, large type uses the faces built in)
 # the DSP and the sequencer at -O2, apart (as LOOM-8's own build had them); bench.c: the profiler, empty unless XY_BENCH=1

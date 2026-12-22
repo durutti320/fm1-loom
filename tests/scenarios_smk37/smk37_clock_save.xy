@@ -1,0 +1,24 @@
+# SPIDER (22 Dec 2026): a project saved while a MIDI clock runs far out of the tempo's range (a DAW starting, stopping:
+# under 40 or over 300 BPM) keeps its sounds. Its tempo made the load refuse all of its settings: the patterns came
+# back with a new project's sounds
+wait 300
+step 2 1 1 48
+param 2 cut 33
+clock 40 70
+wait 50
+roundtrip
+expect par2.cut 33
+expect trigs2.1 1
+clock 60 6
+wait 50
+roundtrip
+expect par2.cut 33
+clock 40 70
+wait 50
+tap SAVE
+wait 300
+reboot
+wait 400
+expect par2.cut 33
+expect trigs2.1 1
+expect tempo 40

@@ -72,6 +72,29 @@ static void say_no(const char *a, const char *b)
     ui.msg_until = plat_ms() + 2000u;
 }
 void ui_say(const char *a, const char *b) { say(a, b); }
+#if BOARD_SMK37
+/* the project's patterns did not load (project.c proj_load_why), said with why; its slot is left alone, and SAVE then
+ * offers that slot first (asked), not project 1 */
+static void say_load_why(void)
+{
+    char t[16];
+    num_s(proj_load_why, s_cat(t, "load code "));
+    ui.pick_save = proj_load_slot;
+    say_no(proj_load_why > 20u ? "OLDER SAVE" : "NO PATTERNS", t);
+}
+void ui_load_warn(void)                          /* power-on's, a restore's (app.c): held 8 s */
+{
+    say_load_why();
+    ui.msg_until = plat_ms() + 8000u;
+}
+#endif
+#if BOARD_SMK37
+void ui_noslot_warn(void)                        /* power-on's: both slots hold another firmware's project (app.c) */
+{
+    say_no("NO FREE SLOT", "BT asks first");
+    ui.msg_until = plat_ms() + 5000u;
+}
+#endif
 const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /* (the header's: a kit's Key, Sends ...) */
 
 #define SONG_REP_DEF 4                           /* a song's first slot: four bars */
@@ -244,6 +267,19 @@ static void set_tp(int trk, int p, int v)
         }
     } else
         engine_set(trk, p, v);
+    if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v != PL_RAND) {   /* another player: a knob whose value it cannot
+                                                                * have starts from its default; an arp without a range (none
+                                                                * was ever set, or a load before 22 Dec 2026 zeroed them)
+                                                                * from all of its own */
+        const int fresh = v == PL_ARP && !par[TP_P3];
+        for (int i = TP_P1; i <= TP_AP4; i++) {
+            const tp_info_t *in = tp_info_par(i, par);
+            if (in->hi && (fresh || par[i] < in->lo || par[i] > in->hi)) {
+                par[i] = in->def;
+                engine_set(trk, i, par[i]);
+            }
+        }
+    }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk) && v == PL_RAND) {
         static const uint8_t SD[8] = {64, 32, 32, 0, 0, 16, 0, 0};   /* note, pitch, rhythm, oct down, time, length, vel, gate */
         for (int i = 0; i < 8; i++) {                                /* a new random track makes a phrase at once */
@@ -368,14 +404,20 @@ static int preset_apply(int trk, int i);
  * the message says what it is for and where: "PAD 3/16 MUSLIN PAD" (a user preset: "PRESET 17/18") */
 static void preset_step(int trk, int d)
 {
-    int eng = proj.trk[trk].par[TP_ENGINE], n = 0, at = -1, i, to, all;
+    int eng = proj.trk[trk].par[TP_ENGINE], n = 0, at = -1, named = -1, i, to, all;
     char a[16], b[24];
-    for (i = 0; i < presets_all(); i++)
+    for (i = 0; i < presets_all(); i++)               /* from the sound the track has, by its name (two of one name: the one
+                                                       * picked last); a name no preset has: from the one picked last */
         if (preset_engine(i) == eng) {
-            if (at < 0 && ((i < NPRESETS && name_is(PRESETS[i].name, proj.trk[trk].name)) || i == ui.preset_i))
+            const char *nm = i < NPRESETS ? PRESETS[i].name : user_presets[i - NPRESETS].name;
+            if (name_is(nm, proj.trk[trk].name) && (named < 0 || i == ui.preset_i))
+                named = n;
+            if (i == ui.preset_i)
                 at = n;
             n++;
         }
+    if (named >= 0)
+        at = named;
     if (!n) {
         say_no("NO PRESETS", "for this engine");
         return;
@@ -799,7 +841,7 @@ static void step_toggle(int i)
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
 #if BOARD_SMK37
-                say_no("NO EFFECT YET", "play a key on PARA");
+                say_no("NO EFFECT", "play one on PARA");
 #else
                 say_no("NO EFFECT YET", "play a key on EDIT");
 #endif
@@ -2545,6 +2587,12 @@ static void list_open(void)
     lst.sel = lst.top = 0;
     list_sec = 0;
     ui.pick_engine = proj.trk[sel_trk()].par[TP_ENGINE] % NENGINE;
+    if (!is_aux(sel_trk()))                       /* PRESET starts on the sound the track has (its name a preset's) */
+        for (k = 0; k < NPRESETS; k++)
+            if (PRESETS[k].par[TP_ENGINE] == ui.pick_engine && name_is(PRESETS[k].name, proj.trk[sel_trk()].name)) {
+                ui.pick_preset = (uint16_t)k;
+                break;
+            }
     if (is_fx(sel_trk()))
         ui.pick_fx = proj.trk[sel_trk()].par[TP_ENGINE] % NFXPICK;
     if (fx_page(ui.page))
@@ -2953,7 +3001,7 @@ static void weave_key(int k, int on)
         ui.wv_held &= (uint16_t)~m;
     seq.wv_live = (uint16_t)(ui.wv_held | ui.wv_latched);
     if (on && !wv_from(w))
-        say_no(TRACK_NAME[w], "no weave set: its ARP, Weave");
+        say_no(TRACK_NAME[w], BOARD_SMK37 ? "no weave: ARP sets one" : "no weave set: its ARP, Weave");
 }
 static void weave_set(int t, int from, int pat, int rule)
 {
@@ -3365,6 +3413,14 @@ static int save_project(int slot)
     }
     rc = project_save(slot);
     if (rc != 0) {
+#if BOARD_SMK37
+        if (rc == -4) {                          /* (written, but read back it is not the patterns: project.c) */
+            char w[16];
+            num_s(proj_save_why, s_cat(w, "check code "));
+            say_no("NOT SAVED", w);
+            return rc;
+        }
+#endif
         say_no("NOT SAVED", "flash error");
         return rc;
     }
@@ -3384,8 +3440,10 @@ static void act_save_slot(int slot)
 {
     ui.ask_arg = (uint8_t)slot;
     if (project_exists(slot) && slot != proj_slot) {
+        const char *who = project_whose(slot);   /* (another firmware's: whose, so it is not taken for an old one) */
         char q[32];
-        num_s((uint32_t)slot + 1u, s_cat(q, "REPLACE PROJECT "));
+        num_s((uint32_t)slot + 1u, who ? s_cat(s_cat(s_cat(q, "REPLACE "), who), " PROJECT ")
+                                       : s_cat(q, "REPLACE PROJECT "));
         s_cat(q + s_len(q), "?");
         ask(q, do_save_slot);
     } else
@@ -3418,12 +3476,24 @@ static void do_load_proj(void)
                                                   * at power-on) */
     if (project_load(slot) != 0) {
         project_device_put();
+#if BOARD_SMK37
+        if (proj_load_why)                           /* (its patterns did not load: the slot left alone) */
+            say_load_why();
+        else
+#endif
         say_no(proj_slot >= NPROJ ? "OLD FORMAT" : "EMPTY SLOT", "defaults loaded");
     } else {
         project_device_put();
-        num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
-        say("LOADED", t);
-        project_touch(slot);                     /* (the slot loaded last opens at power-on) */
+#if BOARD_SMK37
+        if (proj_load_why)                       /* (an older save's patterns: said, and nothing written there) */
+            say_load_why();
+        else
+#endif
+        {
+            num_s((uint32_t)slot + 1u, s_cat(t, "slot "));
+            say("LOADED", t);
+            project_touch(slot);                 /* (the slot loaded last opens at power-on) */
+        }
     }
     if (proj_slot < NPROJ)                       /* (an older format's project: project_load left no slot) */
         proj_slot = (uint8_t)slot;
@@ -3448,10 +3518,7 @@ static void do_new_proj(void)
     project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);   /* a band of its own each time */
     after_load();
     ui.dirty = 1;
-    proj_slot = PROJ_NOSLOT;                     /* its slot: the first free one; none free, SAVE TO picks one */
-    for (int s = NPROJ - 1; s >= 0; s--)
-        if (!project_exists(s))
-            proj_slot = (uint8_t)s;
+    proj_slot = (uint8_t)project_free_slot();    /* its slot: the first free one; none free, SAVE TO picks one */
     if (proj_slot < NPROJ) {
         char t[16];
         num_s((uint32_t)proj_slot + 1u, s_cat(t, "slot "));
@@ -3815,6 +3882,12 @@ static void action_run(int a)
         break;
     case A_LOAD_PROJ:
         ui.ask_arg = ui.pick_slot % NPROJ;
+        if (project_whose(ui.ask_arg)) {         /* (another firmware's: not opened, and what is open stays) */
+            char w[24];
+            s_cat(s_cat(w, project_whose(ui.ask_arg)), " project");
+            say_no("NOT OPENED", w);
+            break;
+        }
         if (ui.dirty)
             ask("LOSE UNSAVED CHANGES?", do_load_proj);
         else {
@@ -4849,6 +4922,16 @@ void ui_init(void)
 #define AUTOSAVE_QUIET 90u                       /* blocks of quiet (256 samples: about 0.5 s) */
 static void autosave(void)
 {
+#if BOARD_SMK37
+    static uint8_t told;                         /* (a change kept nowhere: said once, a slot's project says it again) */
+    if (proj_slot < NPROJ)
+        told = 0;
+    else if (ui.dirty && !told && !(proj.rsv[2] & AUTOSAVE_OFF) && !ui.ask && !lst.open && !ui.btn && !ui.keys &&
+             !playing() && plat_ms() - ui.act_t >= AUTOSAVE_MS) {
+        told = 1;
+        say_no("NOT SAVED YET", "BT picks a slot");
+    }
+#endif
     if (!ui.dirty || (proj.rsv[2] & AUTOSAVE_OFF) || proj_slot >= NPROJ || playing() || seq.rec || seq.rec_wait || ui.ask || lst.open ||
         ui.btn || ui.keys || plat_ms() - ui.act_t < AUTOSAVE_MS || eng_voices || eng_quiet < AUTOSAVE_QUIET)
         return;

@@ -48,6 +48,7 @@ static uint8_t load_format;                       /* the format of the project b
 static uint8_t migrated = 0xFF;                   /* the slot loaded from an older format and not saved since (0xFF
                                                    * none): its next touch saves it whole, never its settings alone
                                                    * beside the old format's patterns */
+#define FMT_MINE 0u
 #define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];   /* (lz.c packs up to 16 MB; the header's length is a u32) */
 /* the settings object (format 15 on): the settings before the tracks as they are (SET_HDR), the packed tracks' length,
@@ -64,6 +65,11 @@ typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];   /* (lz.c packs up to 16
 static const uint8_t OLD_OCT[25] = {15, 11, 7, 14, 10, 6, 13, 9, 5, 12, 8, 4, 0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15};
 typedef char settings_head_fits[(SET_HDR + 4u + 64u <= PLAT_STORE_MAX && SET_OLD == 3804u) ? 1 : -1];   /* (format 14's size) */
 typedef char trk_layout[(offsetof(trk_t, name) == NTP && sizeof(trk_t) == NTP + NAME_LEN + 4u) ? 1 : -1];
+/* whose project it is: SPIDER's six tracks and BLOODCLOT's dub desk flag their format; LOOM-8's and LOOM-SMK's are
+ * plain. A slot is one flash on one keyboard, whichever firmware runs: each opens its own and leaves the others' alone
+ * (project_exists 2, project_whose) */
+#define FMT_SIX 0x80u
+#define FMT_DUB 0x40u
 typedef char preset_packed[(sizeof(user_preset_t) == NAME_LEN + 2u + NTP_SOUND) ? 1 : -1];   /* (no padding) */
 #define PRESET_OLD (NAME_LEN + 1u + NTP_SOUND)                    /* formats 6..8: a user preset without its fine */
 #define PRESETS_V7 (4u + NUSER_PRESETS * PRESET_OLD)              /* 6, 7: the user presets alone */
@@ -339,13 +345,22 @@ static void keys_fix(uint8_t *p, int dev)
     }
 }
 
+#define TEMPO_LO 400u                                 /* a project's tempo, tenths of a BPM (the knob: 40 to 220) */
+#define TEMPO_HI 3000u
 static int settings_valid(settings_t *s)
 {
     int t, k;
     if (s->magic != PROJ_MAGIC || !FORMAT_OK(s->format))
         return 0;
-    if (s->tempo_x10 < 400u || s->tempo_x10 > 3000u || s->scene >= NSCENE || s->trk_sel >= NALLTRK)
-        return 0;
+    /* a stray value is mended, not a reason to lose the project (what came whole is a project): until 22 Dec 2026 one
+     * saved while a MIDI clock ran under 40 or over 300 BPM (a DAW starting or stopping) had such a tempo, and came
+     * back as a new project with its patterns: such a slot opens again now */
+    if (s->tempo_x10 < TEMPO_LO || s->tempo_x10 > TEMPO_HI)
+        s->tempo_x10 = s->tempo_x10 < TEMPO_LO ? TEMPO_LO : TEMPO_HI;
+    if (s->scene >= NSCENE)
+        s->scene = 0;
+    if (s->trk_sel >= NALLTRK)
+        s->trk_sel = 0;
     if (s->groove >= NGROOVE)
         s->groove = GR_SWING;
     s->name[NAME_LEN - 1] = 0;
@@ -361,7 +376,13 @@ static int settings_valid(settings_t *s)
         if (t < NTRK)
             for (k = 0; k < NTP; k++) {
                 const tp_info_t *i = tp_info_par(k, p);   /* the ranges depend on the player and LFO type */
-                if (i && (p[k] < i->lo || p[k] > i->hi))
+                if (i && !i->hi) {                    /* (a knob that means nothing as the track is: the arp's while the
+                                                       * player is off, the LFO's while it is off. Kept for when it is on
+                                                       * again: zeroed until 22 Dec 2026, so an arp turned on after a
+                                                       * restart ran at 1/4 with no range) */
+                    if (p[k] > 127)
+                        p[k] = i->def;
+                } else if (i && (p[k] < i->lo || p[k] > i->hi))
                     p[k] = i->def;
             }
     }
@@ -643,6 +664,14 @@ static void migrate_old(int fmt)
 
 /* 0 = loaded; -1 = not there or not good (pats then holds garbage). An older format's (load_format) as it was
  * saved, then migrated */
+/* why the patterns last failed to load (shown at power-on, SPIDER): 1 no store, 2 not this layout, 3 unpacking
+ * failed, 4 its check failed, 5 an eight-track one's unpacking or check; +10: the settings had loaded but no
+ * patterns did; +20: the newest save's did not, an older save's did. Either way SPIDER leaves the slot alone (nothing
+ * written over it until a SAVE chooses one), so a backup still holds what did not load */
+static uint8_t load_why, proj_load_why, proj_load_slot;   /* (proj_load_slot: the slot it was, SAVE's first offer) */
+#if BOARD_SMK37
+static uint8_t proj_save_why;                         /* (SPIDER: the last save's read-back check, 0 good: stream_verify) */
+#endif
 static int load_stream(int n, uint32_t prev)
 {
     uint8_t *raw = (uint8_t *)&pats;
@@ -651,12 +680,14 @@ static int load_stream(int n, uint32_t prev)
     lz_src_t src = {st_get, &s};
     if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
         plen > STREAM_CAP)
-        return -1;                                /* (its own length says its format: settings saved alone, as
+        return load_why = 2, -1;                  /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
-    if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
-        return -1;
+    if (lz_decompress(&src, raw, len))
+        return load_why = 3, -1;
+    if (crc32_of(raw, len) != crc)
+        return load_why = 4, -1;
     if (len != RAW_LEN)                           /* (an older store: no hit settings) */
         memset(pats.hit, 0, sizeof pats.hit);
     if (len == RAW_LEN17 && load_format > 17u)
@@ -781,6 +812,8 @@ int project_load(int slot)
     project_defaults();
     packed_len = 0;
     load_format = PROJ_FORMAT;
+    load_why = proj_load_why = 0;
+    proj_load_slot = (uint8_t)slot;
     n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, sizeof io_buf);
     if (n > 0)
         stored_hash[OBJ_PROJ(slot, 0)] = hash_of(io_buf, (uint32_t)n);
@@ -817,12 +850,16 @@ int project_load(int slot)
                                            * writes over it unasked (it took a song once, 2026-10-19); SAVE TO
                                            * chooses a slot */
     }
+    {
+#if BOARD_SMK37
+    int set_ok = !bad;
+#endif
     n = plat_store_load(stream_obj[0], io_buf, sizeof io_buf);
     if (n >= 4 && get32(io_buf) == PROJ_STREAM) {
         if (load_stream(n, 0)) {                      /* torn (a power cut mid-save) or broken: the previous
                                                        * copies, fewest first (the newest save that checks out) */
             uint32_t prev;
-            int ok = 0, b;
+            int ok = 0, b, why0 = load_why;
             for (b = 1; b <= NSTREAM && !ok; b++)
                 for (prev = 1; prev < (1u << NSTREAM) && !ok; prev++) {
                     if (__builtin_popcount(prev) != b)
@@ -833,11 +870,24 @@ int project_load(int slot)
             if (!ok) {                                /* nothing checks out: the defaults, not garbage */
                 patterns_init(&pats);
                 bad = 1;
-            }
+                proj_load_why = (uint8_t)(why0 ? why0 : 1);
+            } else
+                proj_load_why = (uint8_t)(20u + why0);    /* (an older save's: the newest lost, said) */
         }
         patterns_clamp();
     } else {
         bad = 1;
+        proj_load_why = 1;
+    }
+#if BOARD_SMK37
+    if (proj_load_why && set_ok) {                    /* (a project whose patterns did not load: its slot left alone,
+                                                       * not autosaved over with empty patterns: 6 Dec 2026) */
+        if (proj_load_why < 20u)
+            proj_load_why = (uint8_t)(proj_load_why + 10u);
+        proj_slot = NPROJ;
+    } else
+        proj_load_why = 0;                            /* (an empty slot, another format's: nothing to say here) */
+#endif
     }
     migrated = !bad && load_format != PROJ_FORMAT ? (uint8_t)slot : 0xFF;
     return bad ? -1 : 0;
@@ -846,6 +896,48 @@ int project_load(int slot)
 static void count_next(void);                         /* (below: the save count) */
 /* 0 = saved and verified; -1 = the settings failed; -7 = the patterns do not fit (nothing written) */
 static int project_write(int slot);
+#if BOARD_SMK37
+/* the stream just written, read back from the flash and unpacked against pats without writing them: 0 it holds
+ * exactly the patterns; 1 its header, 2 its check (the patterns changed while packing), 3 a byte that does not come out
+ * as pats has it, or the stream short (SPIDER: SAVED said only for patterns that will load: 6 Dec 2026) */
+static int stream_verify(void)
+{
+    const uint8_t *raw = (const uint8_t *)&pats;
+    int n = plat_store_load(stream_obj[0], io_buf, sizeof io_buf);
+    uint32_t w = 0, len, dist;
+    st_in_t s = {0, n, STREAM_HDR, packed_len, 0};
+    if (n < (int)STREAM_HDR || get32(io_buf) != PROJ_STREAM || get32(io_buf + 4) != RAW_LEN ||
+        get32(io_buf + 12) != packed_len)
+        return 1;
+    if (get32(io_buf + 8) != crc32_of(raw, RAW_LEN))
+        return 2;
+    while (w < RAW_LEN) {                             /* (lz_decompress, each byte compared: a copy's source is pats
+                                                       * itself, the same as what came out so far) */
+        int c = st_get(&s), b;
+        if (c < 0)
+            return 3;
+        if (c < 0x80) {
+            for (len = (uint32_t)c + 1u; len; len--, w++)
+                if (w >= RAW_LEN || (b = st_get(&s)) < 0 || (uint8_t)b != raw[w])
+                    return 3;
+            continue;
+        }
+        len = ((uint32_t)c & 0x7Fu) + LZ_MIN;
+        if ((b = st_get(&s)) < 0)
+            return 3;
+        dist = (uint32_t)b;
+        if ((b = st_get(&s)) < 0)
+            return 3;
+        dist = (dist | (uint32_t)b << 8) + 1u;
+        if (dist > w || len > RAW_LEN - w)
+            return 3;
+        for (; len; len--, w++)
+            if (raw[w - dist] != raw[w])
+                return 3;
+    }
+    return 0;
+}
+#endif
 int project_save(int slot)
 {
     uint32_t i;
@@ -857,7 +949,10 @@ int project_save(int slot)
     }
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
-    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
+    {                                                 /* (a MIDI clock's can be anything: kept to what a load takes) */
+        float x = seq_tempo(&seq) * 10.0f + 0.5f;
+        proj.tempo_x10 = (uint16_t)(x < (float)TEMPO_LO ? (float)TEMPO_LO : x > (float)TEMPO_HI ? (float)TEMPO_HI : x);
+    }
     proj.clock = seq.clock;
     proj.send_notes = seq.send_notes;
     proj.metronome = seq.metronome;
@@ -883,6 +978,19 @@ static int project_write(int slot)
     if ((rc = save_buf(OBJ_PROJ(slot, 0), (uint32_t)n)) != 0)
         return rc < 0 ? -1 : rc;
     rc = save_stream();
+#if BOARD_SMK37
+    proj_save_why = 0;
+    for (int again = 0; rc == 0 && (proj_save_why = (uint8_t)stream_verify()) != 0; again++) {
+        if (again) {
+            rc = -4;                              /* (NOT SAVED, with the check's code: ui.c save_project) */
+            break;
+        }
+        for (int k = 0; k < NSTREAM; k++)         /* once more, every piece written again: a loop throw moved a pattern's
+                                                   * loop while it was packed, or a sector did not take what it was given */
+            stored_known[stream_obj[k]] = 0;
+        rc = stream_measure() ? -7 : save_stream();
+    }
+#endif
     if (rc == 0 && migrated == slot)
         migrated = 0xFF;                          /* (saved whole: this format now) */
     return rc;
@@ -930,13 +1038,44 @@ int project_touch(int slot)                       /* (only the settings change: 
     return n < 0 || save_buf(OBJ_PROJ(slot, 0), (uint32_t)n) < 0 ? -1 : 0;
 }
 
+/* what a slot holds: 0 nothing, 1 a project this firmware opens, 2 one it does not (another firmware's on the same
+ * keyboard, a format it does not know): never "empty", so SAVE TO asks before it writes over it and NEW PROJECT does
+ * not take its slot (22 Dec 2026) */
 int project_exists(int slot)
 {
     int n;
     if (slot < 0 || slot >= NPROJ)
         return 0;
     n = plat_store_load(OBJ_PROJ(slot, 0), io_buf, 8);
-    return n >= 8 && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
+    return n < 8 || get32(io_buf) != PROJ_MAGIC ? 0 : FORMAT_OK(get32(io_buf + 4)) ? 1 : 2;
+}
+const char *project_whose(int slot)               /* whose, for a slot project_exists says 2 of; else 0 */
+{
+    uint32_t f;
+    if (project_exists(slot) != 2)
+        return 0;
+    f = get32(io_buf + 4) & (FMT_SIX | FMT_DUB);
+    return f == FMT_MINE ? "newer" : f == FMT_DUB ? "BLOODCLOT" : f == FMT_SIX ? "SPIDER" : "LOOM";
+}
+int project_free_slot(void)                       /* the first slot with nothing in it, else PROJ_NOSLOT */
+{
+    for (int s = 0; s < NPROJ; s++)
+        if (!project_exists(s))
+            return s;
+    return PROJ_NOSLOT;
+}
+/* power-on's, and after a restore: the slot used last. It holds another firmware's project (this one has none saved
+ * yet): the first free slot is the new project's, else it has none, and SAVE asks */
+int project_open_last(void)
+{
+    int rc = project_load(project_last_slot());
+    if (proj_slot >= NPROJ
+#if BOARD_SMK37
+        && !proj_load_why                             /* (patterns that did not load: no slot, project_load) */
+#endif
+    )
+        proj_slot = (uint8_t)project_free_slot();
+    return rc;
 }
 
 int presets_load(void)

@@ -1,0 +1,18 @@
+# LOOM-SMK (22 Dec 2026, as SPIDER): what a knob holds while it means nothing survives a save and a restart. The arp's
+# speed, range and length were zeroed on a load while the player was off (the LFO's while it was off)
+wait 300
+turn ALGO 1
+param 2 p1 6
+param 2 p2 2
+param 2 p3 3
+step 2 1 1 48
+roundtrip
+tap SAVE
+wait 300
+reboot
+wait 3000
+expect par2.player 0
+expect par2.p1 6
+expect par2.p2 2
+expect par2.p3 3
+roundtrip

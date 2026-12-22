@@ -1,0 +1,39 @@
+# LOOM-SMK (22 Dec 2026, as SPIDER): K4 (PRESETS) goes on from the sound the track has, not from the preset picked last on another
+# track: here from T3's own sound, after a preset picked on T2, and after a restart
+wait 300
+listen
+turn ALGO 1
+tap EDIT
+wait 60
+turn PRESET 3
+wait 60
+turn ALGO 1
+wait 60
+turn PRESET 1
+wait 60
+said 2/
+turn PRESET 1
+wait 60
+said 3/
+turn ALGO -1
+wait 60
+turn PRESET 1
+wait 60
+said 9/11 knit pluck
+tap SAVE
+wait 1500
+reboot
+wait 3500
+tap EDIT
+wait 60
+turn PRESET 1
+wait 60
+said 10/11 soft lead
+# the list's PRESET starts on the track's sound too
+turn ALGO 1
+wait 60
+tap SEL
+wait 60
+row PRESET
+wait 60
+said PRESET dx bass

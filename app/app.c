@@ -66,8 +66,12 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 }
 
 /* ---- the contract */
+static uint8_t boot_told;                           /* (app_frame: power-on's word on the project said) */
+static uint32_t boot_t;
 void app_init(void)
 {
+    boot_told = 0;
+    boot_t = plat_ms();
 #ifndef PLAT_HOST
     plat_loom_init();
 #endif
@@ -87,7 +91,7 @@ void app_init(void)
     smp_user_scan();                                /* (an empty or torn bank: no user samples) */
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
     loom_large_load();                              /* the large type faces, from there too */
-    project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
+    project_open_last();                            /* the slot used last; defaults when nothing (or another format) is saved */
     presets_load();
     engine_init(&pats, proj_par);
     project_apply();
@@ -157,6 +161,16 @@ static void usb_host_poll(void)
 }
 void app_frame(void)
 {
+#if BOARD_SMK37
+    if (!boot_told && plat_ms() - boot_t >= 2500u) {   /* (power-on, once its own screens are gone: patterns that did
+                                                     * not load said, with why, for 8 s: project.c) */
+        boot_told = 1;
+        if (proj_load_why)
+            ui_load_warn();
+        else if (proj_slot >= NPROJ)
+            ui_noslot_warn();
+    }
+#endif
     plat_usb_audio_full(proj.usb_full);             /* Setup's USB AUDIO: follows the knob, or full */
     usb_host_poll();
     ui_frame();
@@ -192,8 +206,17 @@ void app_backup_hold(int on) { store_held = (uint8_t)(on != 0); }
 void app_backup_restored(void)
 {
     memset(stored_known, 0, sizeof stored_known);  /* (what project.c knew of the flash is stale) */
-    if (project_load(proj_slot) != 0)
-        proj_slot = 0;
+    if ((proj_slot >= NPROJ || project_load(proj_slot) != 0)
+#if BOARD_SMK37
+        && !proj_load_why                           /* (patterns that do not load: their slot left alone, project.c) */
+#endif
+    )
+        project_open_last();                        /* (the open slot is empty now, or another firmware's: as power-on;
+                                                     * not slot 1 whatever it holds, new songs written over it) */
+#if BOARD_SMK37
+    boot_told = 0;                                  /* (said, as at power-on) */
+    boot_t = plat_ms();
+#endif
     presets_load();
     after_load();
     ui.dirty = 0;
