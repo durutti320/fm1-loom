@@ -97,7 +97,7 @@ static void bc_riddim(void)
     bc_drums(&pats.pat[0][0]);
     bc_melodic(&pats.pat[1][0], BC_BASS);
     bc_chords(&pats.pat[2][0], 0x4444u, AM_LOW, 104, 2);      /* the skank: every "and", half a step long */
-    bc_chords(&pats.pat[3][0], 0xAAAAu, AM_HIGH, 84, 1);      /* the bubble: the sixteenths between, soft and short */
+    bc_chords(&pats.pat[3][0], 0xAAAAu, AM_HIGH, 84, 2);      /* the bubble: the sixteenths between, half a step each */
     bc_horns(&pats.pat[4][0]);
     for (int r = 0; r < NRHYTHM; r++)
         if (s_eq(RHYTHM[r].name, "nyabinghi"))
@@ -130,7 +130,7 @@ static void bc_project(void)
     proj.trk[6].par[TP_LEVEL] = 76;
     proj.trk[1].par[TP_LEVEL] = 108;                          /* the bass out front, as a dub has it */
     proj.trk[2].par[TP_LEVEL] = 112;                          /* the skank up front */
-    proj.trk[3].par[TP_LEVEL] = 96;                           /* the bubble under it */
+    proj.trk[3].par[TP_LEVEL] = 70;                           /* the bubble under it */
     set_name(&proj.trk[AUX_FX1], "echo");
     set_name(&proj.trk[AUX_FX2], "spring");
     /* the echo: a dotted eighth (three sixteenths), long repeats, dark, nothing below about 100 Hz; the spring tank */
