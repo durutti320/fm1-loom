@@ -1,0 +1,79 @@
+﻿2026-12-28T03:26:24.9920392Z Current runner version: '2.338.2'
+2026-12-28T03:26:24.9946830Z ##[group]Runner Image Provisioner
+2026-12-28T03:26:24.9947704Z Hosted Compute Agent
+2026-12-28T03:26:24.9948759Z Version: 20261111.635
+2026-12-28T03:26:24.9949386Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-28T03:26:24.9950140Z Build Date: 2026-11-11T01:49:01Z
+2026-12-28T03:26:24.9950857Z Worker ID: {cb1f9fa7-7fc8-477e-a3b1-636164dd4705}
+2026-12-28T03:26:24.9951543Z Region: centralus
+2026-12-28T03:26:24.9952166Z Cloud: Azure
+2026-12-28T03:26:24.9952678Z ##[endgroup]
+2026-12-28T03:26:24.9954071Z ##[group]Operating System
+2026-12-28T03:26:24.9954702Z Ubuntu
+2026-12-28T03:26:24.9955262Z 24.04.5
+2026-12-28T03:26:24.9955786Z LTS
+2026-12-28T03:26:24.9956282Z ##[endgroup]
+2026-12-28T03:26:24.9956805Z ##[group]Runner Image
+2026-12-28T03:26:24.9957402Z Image: ubuntu-24.04
+2026-12-28T03:26:24.9957943Z Version: 20261129.29.1
+2026-12-28T03:26:24.9959569Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-28T03:26:24.9961120Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-28T03:26:24.9962456Z ##[endgroup]
+2026-12-28T03:26:24.9963581Z ##[group]GITHUB_TOKEN Permissions
+2026-12-28T03:26:24.9965952Z Contents: write
+2026-12-28T03:26:24.9966515Z Metadata: read
+2026-12-28T03:26:24.9967061Z ##[endgroup]
+2026-12-28T03:26:24.9969697Z Secret source: Actions
+2026-12-28T03:26:24.9970547Z Cache mode: write
+2026-12-28T03:26:24.9971556Z Prepare workflow directory
+2026-12-28T03:26:25.0300647Z Prepare all required actions
+2026-12-28T03:26:25.0376303Z Getting action download info
+2026-12-28T03:26:25.4129541Z Download action repository 'actions/download-artifact@v4' (SHA:d3f86a106a0bac45b974a628896c90dbdf5c8093)
+2026-12-28T03:26:25.9912097Z Complete job name: firmware
+2026-12-28T03:26:26.0715435Z ##[group]Run actions/download-artifact@v4
+2026-12-28T03:26:26.0716522Z with:
+2026-12-28T03:26:26.0717132Z   name: packages
+2026-12-28T03:26:26.0717817Z   path: firmware
+2026-12-28T03:26:26.0718921Z   merge-multiple: false
+2026-12-28T03:26:26.0719595Z   repository: durutti320/fm1-loom
+2026-12-28T03:26:26.0720359Z   run-id: 52216624715
+2026-12-28T03:26:26.0721175Z ##[endgroup]
+2026-12-28T03:26:26.3800307Z Downloading single artifact
+2026-12-28T03:26:26.3971854Z (node:2135) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-28T03:26:26.3975462Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-28T03:26:26.5646701Z Preparing to download the following artifacts:
+2026-12-28T03:26:26.5649706Z - packages (ID: 18018940776, Size: 695400, Expected Digest: sha256:d239b85cfefd378a21f281e63f8cc363f2f5fd63ef23509678e6eda2d9cb2cc6)
+2026-12-28T03:26:26.7402113Z Redirecting to blob download url: https://productionresultssa7.blob.core.windows.net/actions-results/fbbc077e-8061-8425-a166-e74a339f2b29/workflow-job-run-a8aadd01-08b0-5772-883f-08ed764dcced/artifacts/b28b1ed9821f38c64524ea13e19264bb0772f8376afffd5d8a1f8277621833eb.zip
+2026-12-28T03:26:26.7409533Z Starting download of artifact to: /home/runner/work/fm1-loom/fm1-loom/firmware
+2026-12-28T03:26:26.9281346Z (node:2135) [DEP0005] DeprecationWarning: Buffer() is deprecated due to security and usability issues. Please use the Buffer.alloc(), Buffer.allocUnsafe(), or Buffer.from() methods instead.
+2026-12-28T03:26:27.0909376Z SHA256 digest of downloaded artifact is d239b85cfefd378a21f281e63f8cc363f2f5fd63ef23509678e6eda2d9cb2cc6
+2026-12-28T03:26:27.0912887Z Artifact download completed successfully.
+2026-12-28T03:26:27.0915403Z Total of 1 artifact(s) downloaded
+2026-12-28T03:26:27.0917079Z Download artifact has finished successfully
+2026-12-28T03:26:27.1187964Z ##[group]Run set -euo pipefail
+2026-12-28T03:26:27.1189864Z [36;1mset -euo pipefail[0m
+2026-12-28T03:26:27.1191171Z [36;1mcd firmware[0m
+2026-12-28T03:26:27.1193310Z [36;1mfind . -mindepth 2 -type f -exec mv {} . \;           # (the artifact keeps build/sprout/: the files at the top)[0m
+2026-12-28T03:26:27.1195971Z [36;1mfind . -mindepth 1 -type d -empty -delete[0m
+2026-12-28T03:26:27.1197475Z [36;1mls -la[0m
+2026-12-28T03:26:27.1201591Z [36;1mprintf 'SPROUT for the M-VAVE FM-1, built from %s\n\nInstall: python3 fm1_install.py sprout.fwsc (pip3 install mido python-rtmidi),\nwith the FM-1 on USB. Back up first: python3 fm1_backup.py backup mine.loom8 --magic LM8B\n' "$GITHUB_SHA" > README.txt[0m
+2026-12-28T03:26:27.1205856Z [36;1mgit init -q -b "${GITHUB_REF_NAME}-firmware"[0m
+2026-12-28T03:26:27.1207410Z [36;1mgit add -A[0m
+2026-12-28T03:26:27.1210417Z [36;1mgit -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \[0m
+2026-12-28T03:26:27.1213139Z [36;1m  commit -q -m "SPROUT firmware, from $GITHUB_SHA"[0m
+2026-12-28T03:26:27.1215701Z [36;1mgit push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_REF_NAME}-firmware"[0m
+2026-12-28T03:26:27.1252596Z shell: /usr/bin/bash -e {0}
+2026-12-28T03:26:27.1253995Z env:
+2026-12-28T03:26:27.1264058Z   TOKEN: ***
+2026-12-28T03:26:27.1265656Z ##[endgroup]
+2026-12-28T03:26:27.1445555Z total 764
+2026-12-28T03:26:27.1446829Z drwxr-xr-x 2 runner runner   4096 Dec 28 03:26 .
+2026-12-28T03:26:27.1448646Z drwxr-xr-x 3 runner runner   4096 Dec 28 03:26 ..
+2026-12-28T03:26:27.1450330Z -rw-r--r-- 1 runner runner    463 Dec 28 03:26 SHA256SUMS
+2026-12-28T03:26:27.1452389Z -rw-r--r-- 1 runner runner  19876 Dec 28 03:26 fm1_backup.py
+2026-12-28T03:26:27.1454197Z -rw-r--r-- 1 runner runner  31466 Dec 28 03:26 fm1_install.py
+2026-12-28T03:26:27.1455927Z -rw-r--r-- 1 runner runner   7533 Dec 28 03:26 fm1ports.py
+2026-12-28T03:26:27.1457700Z -rw-r--r-- 1 runner runner  88476 Dec 28 03:26 sprout-res.bin
+2026-12-28T03:26:27.1459741Z -rw-r--r-- 1 runner runner 614961 Dec 28 03:26 sprout.fwsc
+2026-12-28T03:26:29.1337362Z Cleaning up orphan processes
+2026-12-28T03:26:29.1658002Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/download-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
