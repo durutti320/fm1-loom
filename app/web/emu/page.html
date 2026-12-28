@@ -19,6 +19,24 @@ Play PIPTONE, the M-VAVE FM-1 as a little home keyboard of the early eighties, i
 .start button { background: #93a97e; color: #2a2620; }
 .hit:focus-visible { outline-color: #93a97e; }
 .help p, .help ul { color: var(--muted); }
+.speak { display: none; }   /* (the workshop speaks; PIPTONE, the garden and SMALL AXE have no words for it yet) */
+/* a phone: upright, app.js lays the panel out tall; sideways, all of the panel in the height there is */
+.device.upright .start { border-radius: 6.2% / 3.6%; }
+@media (orientation: portrait) and (max-width: 560px) {
+  body { padding: 10px 8px 40px; }
+  .device { min-width: 0; aspect-ratio: 560 / 964; }
+  .turn, main > header p { display: none; }
+  main > header { margin: 0 6px 6px; }
+  h1 { font-size: 1.6rem; }
+  .bar, .help { margin-inline: 8px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body { padding-block: 8px 40px; }
+  main { display: flex; flex-direction: column; }
+  .devicebox { order: -1; }
+  .device { min-width: 520px; width: min(100%, max(520px, (100dvh - 16px) * 1000 / 640)); margin: 0 auto 1rem; }
+}
+@media (hover: none) and (pointer: coarse) { .pc, .bar .keys, .bar .cpu { display: none; } }
 </style>
 <!-- emu-page: header -->
 <!-- emu-page: top -->
@@ -35,6 +53,7 @@ Play PIPTONE, the M-VAVE FM-1 as a little home keyboard of the early eighties, i
       <li><b>PLAY</b> starts the beat. <b>ALGORITHM</b> picks another, <b>SELECT</b> sets the speed, and <b>SEQ</b> is a drum fill for as long as you hold it.</li>
       <li><b>HOME</b> is the tunes. Press any key at all and it plays the next note; the dot marks the key it really lives on. <b>OCT+</b> goes to the next tune.</li>
       <li><b>SAVE</b> plays the tune by itself, with the band.</li>
+      <li>To turn a knob, drag it up or down.</li>
     </ul>
   </div>
   <div>
@@ -60,16 +79,16 @@ Play PIPTONE, the M-VAVE FM-1 as a little home keyboard of the early eighties, i
   <div>
     <h2>The grown-ups' menu</h2>
     <ul>
-      <li>Hold <b>GLO</b> and <b>HOME</b> together for a second and a half (here: <kbd>Shift</kbd>-click both, then let go).</li>
+      <li>Hold <b>GLO</b> and <b>HOME</b> together for a second and a half<span class="pc"> (with a mouse: <kbd>Shift</kbd>-click both, then let go)</span>.</li>
       <li><b>SELECT</b> moves, <b>KNOB 1</b> changes, <b>SEL</b> opens, <b>HOME</b> goes back.</li>
       <li>The Sound Garden, SMALL AXE and its workshop are there. So is what the FM-1 opens in, the note names, and a way to leave PIPTONE only its simplest buttons.</li>
     </ul>
   </div>
-  <div>
+  <div class="pc">
     <h2>Keyboard</h2>
     <ul>
       <li>White keys 1–8: <kbd>Q</kbd>–<kbd>I</kbd>, 9–16: <kbd>A</kbd>–<kbd>K</kbd>. Black keys 1–11: <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>.</li>
-      <li><kbd>Esc</kbd> HOME, <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC, <kbd>/</kbd> SEQ, <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT. Drag a knob, or scroll over it.</li>
+      <li><kbd>Esc</kbd> HOME, <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC, <kbd>/</kbd> SEQ, <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT. A knob also turns when you scroll over it.</li>
     </ul>
   </div>
   <div>
@@ -79,3 +98,4 @@ Play PIPTONE, the M-VAVE FM-1 as a little home keyboard of the early eighties, i
       <a href="https://www.groove-os.com/">Groove OS</a>'s emulator. The tunes are traditional or long out of copyright.</p>
   </div>
 </section>
+<script type="module">import "./app.js";   // (the phone layout, before the switch: app/web/emu/app.js)</script>
