@@ -40,7 +40,7 @@ function overlay() {
 }
 // which world is on the screen: PIPTONE's cream body (piptone.c PT_BODY) in its top left corner
 function world() {
-  const [r, g, b] = lctx.getImageData(2, 2, 1, 1).data, on = Math.abs(r - 247) < 5 && Math.abs(g - 231) < 5 && Math.abs(b - 206) < 5;
+  const at = (2 * 240 + 2) * 4, [r, g, b] = img.data.subarray(at, at + 3), on = Math.abs(r - 247) < 5 && Math.abs(g - 231) < 5 && Math.abs(b - 206) < 5;
   if (on === pipOn) return;
   pipOn = on;
   for (const c of [...Object.values(buttons), ...Object.values(knobs)]) {

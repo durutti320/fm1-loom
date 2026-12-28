@@ -1038,7 +1038,7 @@ static void pt_make(int fresh)           /* the project in RAM made PIPTONE's: i
         proj.trk[t].par[TP_BRAIN] = (uint8_t)(t == PT_BASS || t == PT_CHRD || t == PT_TINK ? BM_DEGREE : BM_NO);
     }
     {
-        static const uint8_t LV[NTRK] = {93, 104, 80, 106, 106, 90, 100, 100};
+        static const uint8_t LV[NTRK] = {90, 99, 77, 106, 106, 86, 100, 100};   /* (the tune over the band) */
         for (int t = 0; t < NTRK; t++)
             proj.trk[t].par[TP_LEVEL] = LV[t];
     }
