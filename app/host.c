@@ -419,6 +419,19 @@ int app_expect(const char *what, int *got)
 {
     if (!strcmp(what, "playing"))
         *got = seq.playing;
+#if SPROUT
+    else if (!strcmp(what, "world"))                /* sprout.c SPM_*: 1 the garden, 2 the menu, 3 the desk, 4 the workshop, 5 PIPTONE */
+        *got = spr.mode;
+    else if (!strncmp(what, "pip_", 4)) {           /* PIPTONE (piptone.c), from 1: its sound, beat, tune; its chord (root + 12 x
+                                                     * type), the note shown and the tune's next, the notes recorded */
+        const char *w = what + 4;
+        *got = !strcmp(w, "sound") ? pt.tone + 1 : !strcmp(w, "beat") ? pt.beat + 1 : !strcmp(w, "tune") ? pt.tune + 1
+             : !strcmp(w, "chord") ? pt.ch : !strcmp(w, "shown") ? pt.shown : !strcmp(w, "next") ? pt.nx.note
+             : !strcmp(w, "notes") ? pt.rn : !strcmp(w, "chords") ? pt.chords : !strcmp(w, "tunes") ? pt.tunes
+             : !strcmp(w, "demo") ? pt.demo : !strcmp(w, "oct") ? pt.oct
+             : w[0] == 'n' && w[1] >= '1' && w[1] <= '4' ? pt.num[pt.tone][w[1] - '1'] : -99;
+    }
+#endif
     else if (!strcmp(what, "scene"))
         *got = seq.scene + 1;
     else if (!strcmp(what, "mute"))

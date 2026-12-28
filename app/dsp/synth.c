@@ -384,12 +384,13 @@ static void eng_init(voice_t *v)
  * morph keeps its level (a pulse high first would cancel the saw's fundamental halfway). The pulse's
  * second edge sits at p + 1 - pw in (0.5, 2): its wrap is a compare (the same bits as wrap1's floor) */
 /* saw .. pulse by mix (0..1, > 0 here) at width pw, PolyBLEP'd: a pulse is a saw less the saw a width on (q =
- * p + 1 - pw, wrapped), plus 1 - 2 pw, so the blend is 2 p - 2 mix q + (2 mix (1 - pw) - 1), less the saw's residual
- * at p, plus mix the residual at q. k: its constants (saw_pulse_k) */
+ * p + 1 - pw, wrapped), so the blend is 2 p - 2 mix q + (mix - 1), less the saw's residual at p, plus mix the residual
+ * at q. Each about its own mean: a narrow pulse on -1..1 carries an offset of up to 0.8 (1 - 2 pw), which took a third
+ * of the headroom from a chord. k: its constants (saw_pulse_k) */
 typedef struct { float a, m2, c, mix; } sawp_t;
 static inline sawp_t saw_pulse_k(float pw, float mix)
 {
-    sawp_t k = {1.0f - pw, 2.0f * mix, 2.0f * mix * (1.0f - pw) - 1.0f, mix};
+    sawp_t k = {1.0f - pw, 2.0f * mix, mix - 1.0f, mix};
     return k;
 }
 SY_INLINE float saw_pulse(float p, float dt, float idt, sawp_t k)

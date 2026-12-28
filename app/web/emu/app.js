@@ -17,19 +17,54 @@ function moveStore() {
   } catch { /* private window: nothing kept */ }
 }
 
+// PIPTONE's own names for the buttons and knobs (SPROUT: app/piptone.c), printed on the panel under the FM-1's while
+// PIPTONE is the one on the screen, as a paper overlay would have them, and said on hover and to a screen reader
+const PIP = { FX: ["piano", "Piano; again: music box"], SEL: ["organ", "Organ; again: accordion"], ENV: ["flute", "Flute; again: clarinet"],
+  LFO: ["strings", "Strings; again: trumpet"], EDIT: ["guitar", "Guitar; again: bells"], GLO: ["robot", "Robot; again: frog"],
+  HOME: ["tunes", "Tunes: any key plays the next note"], SAVE: ["listen", "The tune plays by itself"], ARP: ["chords", "One-finger chords on the low keys"],
+  SEQ: ["fill", "A drum fill while held"], PLAY: ["beat", "The beat on and off"], REC: ["record", "Record a tune of your own"],
+  "OCT-": ["", "Lower; with the tunes on, the tune before"], "OCT+": ["", "Higher; with the tunes on, the next tune"],
+  SELECT: ["speed", "How fast"], ALGORITHM: ["beat", "Which beat"], PRESETS: ["sound", "Which sound, all twelve"],
+  KNOB1: ["bright", "The sound: dark to bright"], KNOB2: ["long", "The sound: short to long"], KNOB3: ["wobble", "The sound: still to wobbly"],
+  KNOB4: ["echo", "The sound: dry to echoing"], MASTER: ["", "Volume"] };
+let pipOn = null;
+function overlay() {
+  const ink = "#f0c987";
+  for (const [n, b] of Object.entries(buttons)) {
+    if (!PIP[n] || !PIP[n][0]) continue;
+    const r = b.g.querySelector("rect"), x = +r.getAttribute("x") + r.getAttribute("width") / 2, y = +r.getAttribute("y");
+    b.own = [...b.g.querySelectorAll("text")].map((t) => [t, +t.getAttribute("y")]);
+    b.pip = panel.text(b.g, x, y + 41, PIP[n][0], 13.5, ink, 700);
+  }
+  for (const [n, k] of Object.entries(knobs)) if (PIP[n] && PIP[n][0]) k.pip = panel.text(k.g, k.x, k.y + k.r + 23, PIP[n][0], 15, ink, 700);
+}
+// which world is on the screen: PIPTONE's cream body (piptone.c PT_BODY) in its top left corner
+function world() {
+  const [r, g, b] = lctx.getImageData(2, 2, 1, 1).data, on = Math.abs(r - 247) < 5 && Math.abs(g - 231) < 5 && Math.abs(b - 206) < 5;
+  if (on === pipOn) return;
+  pipOn = on;
+  for (const c of [...Object.values(buttons), ...Object.values(knobs)]) {
+    if (c.pip) c.pip.style.display = on ? "" : "none";
+    for (const [t, y] of c.own || []) t.setAttribute("y", on ? y - 9 : y);
+  }
+  tips();
+}
+
 // what each control does, on hover and for a screen reader (the Buttons list below the panel says the same)
 const TIP = { FX: "Sends and effects", SEL: "The page's list: copy, paste, weave, presets", ENV: "Envelope and filter",
   LFO: "LFO", EDIT: "The sound", GLO: "Mix, master and setup", HOME: "Arrange; held, the shift key", SAVE: "Save",
   ARP: "Players: arp, strum, hold", SEQ: "Steps; held, play the notes a step takes", PLAY: "Start / stop",
   REC: "Held: record; stopped, a tap: step record", "OCT-": "An octave down", "OCT+": "An octave up", SELECT: "Page",
   ALGORITHM: "Track", PRESETS: "Next sound", MASTER: "Volume" };
+const HOW = {};                          // (how a knob turns, as the page first says it)
 function tips() {
-  for (const [n, b] of Object.entries(buttons)) if (TIP[n]) { b.hit.title = TIP[n]; b.hit.setAttribute("aria-description", TIP[n]); }
+  const say = (n) => (pipOn && PIP[n] ? PIP[n][1] : TIP[n]);
+  for (const [n, b] of Object.entries(buttons)) if (say(n)) { b.hit.title = say(n); b.hit.setAttribute("aria-description", say(n)); }
   for (const [n, k] of Object.entries(knobs)) {
-    if (!TIP[n] || n === "MASTER") continue;
-    const how = k.hit.getAttribute("aria-description");
-    k.hit.title = TIP[n];
-    k.hit.setAttribute("aria-description", how ? `${TIP[n]}. ${how}` : TIP[n]);
+    if (!say(n) || n === "MASTER") continue;
+    HOW[n] ??= k.hit.getAttribute("aria-description") || "";
+    k.hit.title = say(n);
+    k.hit.setAttribute("aria-description", HOW[n] ? `${say(n)}. ${HOW[n]}` : say(n));
   }
 }
 
@@ -63,4 +98,7 @@ export function attach() {
   moveStore();
   tips();
   keyboard();
+  overlay();
+  world();
+  setInterval(world, 200);
 }

@@ -11,32 +11,39 @@
  * (the white keys glow while it plays; the key the bell is on glows brighter: watch it and copy it). Nothing else on
  * the panel does anything yet; the grown-ups open more as the child is ready (the levels, sprout-plan's ladder).
  *
- * The grown-ups' menu: GLO and HOME held together for a second and a half. The level (its idea, and the signs that
- * say the child is ready for the next), the note names, SMALL AXE, and the way back to the garden.
+ * PIPTONE (app/piptone.c): the FM-1 as a little home keyboard of the early eighties. The FM-1 opens in it, or in the
+ * garden: the grown-ups choose.
+ *
+ * The grown-ups' menu: GLO and HOME held together for a second and a half. PIPTONE, the garden, SMALL AXE and its
+ * workshop; which of the first two the FM-1 opens in; the note names; how many of PIPTONE's buttons work; the garden's
+ * level (its idea, and the signs that say the child is ready for the next).
  *
  * SMALL AXE: a dub desk, BLOODCLOT's idea in synth voices alone. Eight channels (DRUM BASS SKNK ORGN HORN VOX SIRN
  * HAND) play a riddim; the desk dubs it live: black keys 1-8 drop a channel (a tap out or back in, a hold out while
  * held), white keys 1-8 throw a channel into the echo while held, white keys 9-16 into the spring, black keys 9-11
  * sound the siren. KNOBS 1-4: the echo's time, repeats and tone, the spring's size; SELECT the tempo; PLAY plays.
  * HOME opens the workshop, LOOM-8's own pages on the same project (build the riddim there); the grown-ups' menu
- * comes back to the desk or the garden.
+ * comes back to the desk or the others.
  *
- * The garden keeps its project (its sounds, its bed, the grown-ups' settings in rsv[8], SP_MAGIC in rsv[9]) in a slot
- * of its own: the last slot, or the last one free; a slot holding anything else is never written. SMALL AXE opens a
- * slot that holds a SMALL AXE project, else starts a riddim in a free one (or unsaved, when none is free). */
+ * Three worlds, three slots: each keeps its project (its magic in rsv[9]) in a slot of its own, the garden the last one
+ * free, PIPTONE and SMALL AXE the first; a slot holding anything else is never written, and a world with no slot plays
+ * unsaved. Every world's project carries the grown-ups' settings (rsv[8]), so any save keeps them: the one saved last
+ * has them at power-on (LOOM-8's save count, rsv[4..7]). */
 #if SPROUT
 
 #define SP_MAGIC 0x5Au                  /* proj.rsv[9]: the garden's project */
 #define AXE_MAGIC 0xA5u                 /* proj.rsv[9]: a SMALL AXE project */
+#define PIP_MAGIC 0x3Cu                 /* proj.rsv[9]: PIPTONE's project */
+#define SET_OK 0x80u                    /* proj.rsv[8]: the grown-ups' settings are in it (every world's, from PIPTONE on) */
 #define SP_HOLD_MS 1500u                /* GLO and HOME held this long: the grown-ups' menu */
 #define THEME_AXE 3u                    /* pages.c THEMES: "small axe" */
 #define SP_NOSLOT 0xFFu
 
-enum { SPM_BOOT, SPM_GARDEN, SPM_MENU, SPM_DESK, SPM_SHOP };
+enum { SPM_BOOT, SPM_GARDEN, SPM_MENU, SPM_DESK, SPM_SHOP, SPM_PIP };
 enum { NM_LETTERS, NM_SOLFA, NM_HIDDEN, NNM };
 enum { GT_PULSE, GT_KEYS, GT_BELL, GT_DRONE };            /* the garden's tracks */
 enum { AX_DRUM, AX_BASS, AX_SKNK, AX_ORGN, AX_HORN, AX_VOX, AX_SIRN, AX_HAND };   /* SMALL AXE's channels */
-enum { MR_LEVEL, MR_NAMES, MR_DESK, MR_SHOP, MR_GARDEN, NMR };
+enum { MR_PIP, MR_GARDEN, MR_DESK, MR_SHOP, MR_OPENS, MR_NAMES, MR_FEW, MR_LEVEL, NMR };   /* (the first four open) */
 
 static const char *const SP_NM_NAME[NNM] = {"letters", "do re mi", "hidden"};
 static const char *const AX_NAME[NTRK] = {"DRUM", "BASS", "SKNK", "ORGN", "HORN", "VOX", "SIRN", "HAND"};
@@ -66,8 +73,10 @@ static const char *const SP_READY[8][2] = {
 static struct {
     uint8_t mode, from;                 /* SPM_*; where the menu came from */
     uint8_t level, names, garden;       /* the grown-ups' settings (level 1..8), free / garden */
-    uint8_t gslot, aslot;               /* the garden's slot and SMALL AXE's (SP_NOSLOT: none) */
-    uint8_t dirty;                      /* settings changed, not yet saved with the garden */
+    uint8_t opens, few;                 /* theirs too: the FM-1 opens in the garden, not PIPTONE; PIPTONE's first buttons
+                                         * alone */
+    uint8_t gslot, aslot, pslot;        /* the garden's slot, SMALL AXE's and PIPTONE's (SP_NOSLOT: none) */
+    uint8_t dirty;                      /* settings changed, not yet saved */
     uint8_t row;                        /* the menu's row */
     uint32_t keys, btn;                 /* the panel as sprout last saw it (its own edges) */
     uint32_t combo_t;                   /* GLO and HOME held together since (0 not) */
@@ -80,11 +89,8 @@ static struct {
     /* the desk */
     uint8_t drop_was, drop_held, thr[NTRK], siren;
     uint32_t drop_t[NTRK];
-    uint8_t pend_slot;                  /* a new project to save once the engine has its tempo (project_save reads it
-                                         * back from the sequencer: SP_NOSLOT none) */
-    uint32_t pend_t;
-} spr = {.mode = SPM_BOOT, .level = 1, .names = NM_LETTERS, .gslot = SP_NOSLOT, .aslot = SP_NOSLOT, .shown = -1,
-       .bar_seen = 0xFF, .walk = 2, .rnd = 0x2545F491u, .pend_slot = SP_NOSLOT};
+} spr = {.mode = SPM_BOOT, .level = 1, .names = NM_LETTERS, .gslot = SP_NOSLOT, .aslot = SP_NOSLOT, .pslot = SP_NOSLOT,
+       .shown = -1, .bar_seen = 0xFF, .walk = 2, .rnd = 0x2545F491u};
 
 static uint32_t spr_rand(void)
 {
@@ -93,6 +99,10 @@ static uint32_t spr_rand(void)
     return spr.rnd = r;
 }
 static int spr_owns(void) { return spr.mode != SPM_SHOP; }
+static uint8_t spr_settings(void)       /* the grown-ups' settings as rsv[8] keeps them */
+{
+    return (uint8_t)(SET_OK | (spr.level - 1) | (spr.opens ? 8u : 0u) | spr.names << 4 | (spr.few ? 64u : 0u));
+}
 
 /* ---- sounds and patterns ------------------------------------------------------------------------------------------ */
 
@@ -250,7 +260,6 @@ static void spr_garden_project(void)     /* a new garden: its sounds, its bed, t
     set_name(&proj.trk[GT_BELL], "bell");
     set_name(&proj.trk[GT_DRONE], "drone");
     spr_garden_patterns();
-    proj.rsv[8] = (uint8_t)((spr.level - 1) | spr.names << 4);
     proj.rsv[9] = SP_MAGIC;
 }
 
@@ -391,9 +400,9 @@ static void ax_project(void)            /* a new SMALL AXE project: the channels
 
 /* ---- the slots ------------------------------------------------------------------------------------------------- */
 
-static int spr_slot_holds(int s)         /* what slot s holds: 0 nothing, SP_MAGIC the garden, AXE_MAGIC SMALL AXE, 1 else */
+static int spr_slot_holds(int s)         /* what slot s holds: 0 nothing, a world's magic, 1 anything else (into RAM) */
 {
-    int r;
+    int m;
     if (!project_exists(s))
         return 0;
     project_device_get();
@@ -402,31 +411,54 @@ static int spr_slot_holds(int s)         /* what slot s holds: 0 nothing, SP_MAG
         return 1;
     }
     project_device_put();
-    r = proj.rsv[9] == SP_MAGIC ? SP_MAGIC : proj.rsv[9] == AXE_MAGIC ? AXE_MAGIC : 1;
-    return r;
+    m = proj.rsv[9];
+    return m == SP_MAGIC || m == AXE_MAGIC || m == PIP_MAGIC ? m : 1;
 }
-static void spr_find_slots(void)         /* the garden's slot (the last free or its own) and SMALL AXE's */
+static void spr_settings_take(int r)     /* the grown-ups' settings out of a project's rsv[8] */
+{
+    spr.level = (uint8_t)((r & 7) + 1);
+    spr.opens = (uint8_t)(r >> 3 & 1);
+    spr.names = (uint8_t)((r >> 4 & 3) % NNM);
+    spr.few = (uint8_t)(r >> 6 & 1);
+    if (spr.level > SP_LEVELS_BUILT)
+        spr.level = SP_LEVELS_BUILT;
+}
+static void spr_find_slots(void)         /* each world's slot (the garden's: the last free or its own), the settings */
 {
     int hold[NPROJ];
-    spr.gslot = spr.aslot = SP_NOSLOT;
-    for (int s = 0; s < NPROJ; s++)
+    uint32_t newest = 0;
+    spr.gslot = spr.aslot = spr.pslot = SP_NOSLOT;
+    for (int s = 0; s < NPROJ; s++) {
+        uint32_t c;
         hold[s] = spr_slot_holds(s);
+        if (hold[s] <= 1)
+            continue;
+        c = (uint32_t)proj.rsv[4] | (uint32_t)proj.rsv[5] << 8 | (uint32_t)proj.rsv[6] << 16 | (uint32_t)proj.rsv[7] << 24;
+        if ((proj.rsv[8] & SET_OK) && c >= newest) {
+            newest = c;
+            spr_settings_take(proj.rsv[8]);
+        } else if (!newest && hold[s] == SP_MAGIC)
+            spr_settings_take(proj.rsv[8]);    /* (a garden kept before PIPTONE: its settings alone counted) */
+    }
     for (int s = NPROJ - 1; s >= 0 && spr.gslot == SP_NOSLOT; s--)
         if (hold[s] == SP_MAGIC)
             spr.gslot = (uint8_t)s;
     for (int s = NPROJ - 1; s >= 0 && spr.gslot == SP_NOSLOT; s--)
         if (hold[s] == 0)
             spr.gslot = (uint8_t)s;
-    for (int s = 0; s < NPROJ && spr.aslot == SP_NOSLOT; s++)
+    for (int s = NPROJ - 1; s >= 0; s--) {
         if (hold[s] == AXE_MAGIC)
             spr.aslot = (uint8_t)s;
+        if (hold[s] == PIP_MAGIC)
+            spr.pslot = (uint8_t)s;
+    }
 }
-static void spr_settings_take(void)      /* the grown-ups' settings from the garden's project */
+static int spr_free_slot(void)           /* the first slot nobody holds, PROJ_NOSLOT none (the garden's is spoken for) */
 {
-    spr.level = (uint8_t)((proj.rsv[8] & 7u) + 1u);
-    spr.names = (uint8_t)((proj.rsv[8] >> 4 & 3u) % NNM);
-    if (spr.level > SP_LEVELS_BUILT)
-        spr.level = SP_LEVELS_BUILT;
+    for (int s = 0; s < NPROJ; s++)
+        if (s != spr.gslot && !project_exists(s))
+            return s;
+    return PROJ_NOSLOT;
 }
 static void spr_stop_all(void)
 {
@@ -435,92 +467,75 @@ static void spr_stop_all(void)
     for (int t = 0; t < NTRK; t++)
         engine_keys_off(t);
 }
-static void spr_save_soon(int slot)    /* a new project saved a moment from now, once the engine runs at its tempo */
+static int spr_take(int slot, int magic) /* a world's project into RAM: 1, or 0 when its slot does not hold one */
 {
-    spr.pend_slot = (uint8_t)slot;
-    spr.pend_t = plat_ms();
-}
-static void spr_pending(void)
-{
-    if (spr.pend_slot == SP_NOSLOT || plat_ms() - spr.pend_t < 80u)
-        return;
-    if (proj_slot == spr.pend_slot && !playing())
-        project_save(spr.pend_slot);
-    spr.pend_slot = SP_NOSLOT;
-}
-static void spr_garden_load(void)        /* the garden's project into RAM (made, and kept in its slot, the first time) */
-{
+    int ok;
     spr_stop_all();
     spr.garden = 0;
     project_device_get();
-    if (spr.gslot == SP_NOSLOT || project_load(spr.gslot) != 0 || proj.rsv[9] != SP_MAGIC) {
-        project_device_put();
-        spr_garden_project();
-        proj_slot = spr.gslot != SP_NOSLOT ? spr.gslot : PROJ_NOSLOT;
-        if (spr.gslot != SP_NOSLOT)
-            spr_save_soon(spr.gslot);
-        spr.dirty = 0;
-    } else {
-        project_device_put();
-        proj_slot = spr.gslot;
-        if (spr.dirty) {                 /* the grown-ups changed something while SMALL AXE had the RAM */
-            proj.rsv[8] = (uint8_t)((spr.level - 1) | spr.names << 4);
-            project_save(spr.gslot);
-            spr.dirty = 0;
-        } else
-            spr_settings_take();
-    }
-    after_load();
-    ui.dirty = 0;
-    spr.bar_seen = 0xFF;
+    ok = slot != SP_NOSLOT && project_load(slot) == 0 && proj.rsv[9] == magic;
+    project_device_put();
+    if (ok)
+        proj_slot = (uint8_t)slot;
+    return ok;
 }
-static void spr_settings_save(void)      /* the grown-ups' settings kept with the garden (it is in RAM) */
+static void spr_ready(int fresh)         /* the world in RAM to the engine; a new one kept in its slot at once */
 {
-    int was = spr.garden;
-    if (!spr.dirty || spr.gslot == SP_NOSLOT || proj.rsv[9] != SP_MAGIC)
-        return;
-    proj.rsv[8] = (uint8_t)((spr.level - 1) | spr.names << 4);
-    if (was)
-        engine_transport(0);           /* (a flash write stops the sound for a moment anyway) */
-    if (project_save(spr.gslot) == 0)
-        spr.dirty = 0;
-    if (was)
-        engine_transport(3);
-}
-static void spr_axe_load(void)           /* SMALL AXE's project into RAM (a new riddim the first time) */
-{
-    spr_stop_all();
-    spr.garden = 0;
-    project_device_get();
-    if (spr.aslot != SP_NOSLOT && project_load(spr.aslot) == 0 && proj.rsv[9] == AXE_MAGIC) {
-        project_device_put();
-        proj_slot = spr.aslot;
-    } else {
-        project_device_put();
-        ax_project();
-        proj_slot = PROJ_NOSLOT;
-        for (int s = 0; s < NPROJ && proj_slot == PROJ_NOSLOT; s++)
-            if (s != spr.gslot && !project_exists(s))
-                proj_slot = (uint8_t)s;
-        if (proj_slot < NPROJ) {
-            spr.aslot = proj_slot;
-            spr_save_soon(proj_slot);
-        }
-    }
-    proj.rsv[1] = (uint8_t)(THEME_SET | THEME_AXE);
+    proj.rsv[8] = spr_settings();
     after_load();
     seq.mute = pats.scene[cur_scene()].mute;
     ui.dirty = 0;
+    if ((fresh || spr.dirty) && proj_slot < NPROJ && project_save(proj_slot) == 0)
+        spr.dirty = 0;
+}
+static void spr_garden_load(void)        /* the garden (made, and kept in its slot, the first time) */
+{
+    int have = spr_take(spr.gslot, SP_MAGIC);
+    if (!have) {
+        spr_garden_project();
+        proj_slot = spr.gslot != SP_NOSLOT ? spr.gslot : PROJ_NOSLOT;
+    }
+    spr_ready(!have);
+    spr.bar_seen = 0xFF;
+}
+static void spr_axe_load(void)           /* SMALL AXE (a new riddim the first time) */
+{
+    int have = spr_take(spr.aslot, AXE_MAGIC);
+    if (!have) {
+        ax_project();
+        proj_slot = spr.aslot = (uint8_t)spr_free_slot();
+    }
+    proj.rsv[1] = (uint8_t)(THEME_SET | THEME_AXE);
+    spr_ready(!have);
     spr.drop_held = 0;
     for (int t = 0; t < NTRK; t++)
         spr.thr[t] = 0;
     spr.siren = 0;
 }
-static int spr_slot_guard_quiet(int slot) { return slot != spr.gslot; }   /* (NEW PROJECT's free slot) */
-static int spr_slot_guard(int slot)      /* LOOM-8's SAVE TO / LOAD (the workshop): 1 = not the garden's slot */
+static void pt_keep(void);
+static void spr_settings_save(void)      /* the grown-ups' settings kept, with whichever world is in RAM */
 {
-    if (slot == spr.gslot) {
-        say_no("THE GARDEN'S", "pick another slot");
+    int was = spr.garden, in = proj.rsv[9];
+    if (!spr.dirty || (in != SP_MAGIC && in != AXE_MAGIC && in != PIP_MAGIC))
+        return;                         /* (a project of LOOM-8's own in the workshop: kept with the next world) */
+    proj.rsv[8] = spr_settings();
+    spr.dirty = 0;
+    if (proj_slot >= NPROJ)
+        return;
+    if (in == PIP_MAGIC)
+        pt_keep();
+    if (was)
+        engine_transport(0);           /* (a flash write stops the sound for a moment anyway) */
+    if (project_save(proj_slot) == 0)
+        ui.dirty = 0;
+    if (was)
+        engine_transport(3);
+}
+static int spr_slot_guard_quiet(int slot) { return slot != spr.gslot && slot != spr.pslot; }   /* (NEW PROJECT's free slot) */
+static int spr_slot_guard(int slot)      /* LOOM-8's SAVE TO / LOAD (the workshop): 1 = not the garden's or PIPTONE's slot */
+{
+    if (!spr_slot_guard_quiet(slot)) {
+        say_no(slot == spr.gslot ? "THE GARDEN'S" : "PIPTONE'S", "pick another slot");
         return 0;
     }
     return 1;
@@ -579,7 +594,7 @@ static int spr_combo(void)               /* 1: GLO and HOME have been held toget
 static void spr_menu_open(void)
 {
     spr.from = spr.mode;
-    spr.row = spr.from == SPM_GARDEN ? MR_LEVEL : MR_DESK;
+    spr.row = spr.from == SPM_PIP ? MR_PIP : spr.from == SPM_GARDEN ? MR_GARDEN : spr.from == SPM_DESK ? MR_DESK : MR_SHOP;
     spr_mode(SPM_MENU);
 }
 
@@ -709,33 +724,47 @@ static void spr_draw_garden(void)
 
 static const char *spr_row_value(int r, char *buf)
 {
+    static const uint8_t WORLD[4] = {SPM_PIP, SPM_GARDEN, SPM_DESK, SPM_SHOP};
     switch (r) {
+    case MR_OPENS: return spr.opens ? "garden" : "piptone";
+    case MR_NAMES: return SP_NM_NAME[spr.names];
+    case MR_FEW: return spr.few ? "a few" : "all";
     case MR_LEVEL: {
         char *e = num_s(spr.level, buf);
         s_cat(s_cat(e, " "), SP_LEVEL_NAME[spr.level - 1]);
         return buf;
     }
-    case MR_NAMES: return SP_NM_NAME[spr.names];
-    case MR_DESK: return spr.from == SPM_DESK ? "back to it" : "open";
-    case MR_SHOP: return "LOOM-8's pages";
-    default: return spr.from == SPM_GARDEN ? "back to play" : "the child's";
+    default: return spr.from == WORLD[r] ? "back to it" : "open";
     }
 }
+#define SP_MENU_ROWS 5                   /* the rows that show */
 static void spr_draw_menu(void)
 {
-    static const char *const ROW[NMR] = {"level", "note names", "small axe", "workshop", "garden"};
+    static const char *const ROW[NMR] = {"piptone", "garden", "small axe", "workshop", "opens in", "note names",
+                                         "piptone's buttons", "garden's level"};
+    static const char *const SAYS[MR_LEVEL][5] = {
+        {"a little home keyboard. FX to GLO: sounds,", "KNOBS shape them. PLAY, ALGORITHM: beats,",
+         "SEQ a fill. ARP: one-finger chords.", "HOME: tunes, any key plays them. SAVE plays", "one by itself, REC keeps one of yours"},
+        {"the garden: every key its note and its name.", "KNOB 1: free, or a gentle bed to play over", "", "", ""},
+        {"a dub desk on the grown-ups' riddim:", "black keys drop, white keys throw,", "black keys 9-11 the siren. HOME there:",
+         "the workshop", ""},
+        {"LOOM-8's own pages, on SMALL AXE's riddim:", "build it here, dub it on the desk", "", "", ""},
+        {"where the FM-1 opens when it is switched on", "", "", "", ""},
+        {"the big letter over the keys: letters,", "do re mi, or hidden", "", "", ""},
+        {"all: chords, tunes, fills and recording too.", "a few: the sounds, the beat, the octaves,", "the knobs", "", ""}};
     char buf[32];
+    int top = clampi((int)spr.row - 2, 0, NMR - SP_MENU_ROWS);
     uint32_t h = hash_u(hash_u(2166136261u, 0x3E2Bu), (uint32_t)spr.row | (uint32_t)spr.level << 4 |
-                        (uint32_t)spr.names << 8 | (uint32_t)spr.from << 12);
+                        (uint32_t)spr.names << 8 | (uint32_t)spr.from << 12 | (uint32_t)spr.opens << 16 | (uint32_t)spr.few << 17);
     if (h == spr.sig)
         return;
     spr.sig = h;
     cv_begin(240, 120, SP_PAPER);
-    spr_seedling(16, 28, 0.85f, 1);
+    spr_seedling(16, 23, 0.68f, 1);
     cv_text(34, 6, &FONT_B, "grown-ups", SP_INK);
     text_r(234, 6, &FONT_XS, "SPROUT", SP_SOFT);
-    for (int r = 0; r < NMR; r++) {
-        int32_t y = 30 + r * 18, on = r == spr.row;
+    for (int i = 0; i < SP_MENU_ROWS; i++) {
+        int32_t y = 30 + i * 18, r = top + i, on = r == spr.row;
         if (on)
             cv_round(4, y - 1, 232, 18, 6, SP_CELL);
         cv_text(12, y, &FONT_S, ROW[r], on ? SP_INK : SP_SOFT);
@@ -743,7 +772,7 @@ static void spr_draw_menu(void)
     }
     cv_blit(0, 0);
     cv_begin(240, 120, SP_PAPER);
-    if (spr.row == MR_LEVEL || spr.row == MR_NAMES) {     /* the level's idea, and the signs for the next */
+    if (spr.row == MR_LEVEL) {           /* the level's idea, and the signs for the next */
         int nx = spr.level < 8 ? spr.level : 0;
         cv_text(12, 2, &FONT_XS, SP_LEVEL_IDEA[spr.level - 1], SP_INK);
         if (nx) {
@@ -756,16 +785,12 @@ static void spr_draw_menu(void)
             text_r(228, 70, &FONT_XS, spr.level < SP_LEVELS_BUILT + 1 && nx + 1 > SP_LEVELS_BUILT ? "in a later build" : "",
                    SP_SOFT);
         }
-    } else if (spr.row == MR_DESK || spr.row == MR_SHOP) {
-        cv_text(12, 2, &FONT_XS, "a dub desk on the grown-ups' riddim:", SP_INK);
-        cv_text(12, 18, &FONT_XS, "black keys drop, white keys throw,", SP_SOFT);
-        cv_text(12, 33, &FONT_XS, "black keys 9-11 the siren. HOME there:", SP_SOFT);
-        cv_text(12, 48, &FONT_XS, "the workshop, LOOM-8's own pages", SP_SOFT);
-    } else {
-        cv_text(12, 2, &FONT_XS, "the garden: the keys, KNOB 1 free / garden", SP_INK);
-    }
+    } else
+        for (int i = 0; i < 5; i++)
+            cv_text(12, 2 + i * 16, &FONT_XS, SAYS[spr.row][i], i ? SP_SOFT : SP_INK);
     cv_rect(12, 92, 216, 1, SP_FAINT);
-    text_c(120, 98, &FONT_XS, "SELECT moves   KNOB 1 changes   SEL opens", SP_SOFT);
+    text_c(120, 98, &FONT_XS, spr.row < MR_OPENS ? "SELECT moves   SEL opens   HOME back" : "SELECT moves   KNOB 1 changes   HOME back",
+           SP_SOFT);
     cv_blit(0, 120);
 }
 
@@ -844,6 +869,30 @@ static void spr_draw_desk(void)
     cv_blit(0, 120);
 }
 
+/* ---- PIPTONE ------------------------------------------------------------------------------------------------------- */
+
+#include "piptone.c"
+static void spr_pip_load(void)           /* PIPTONE (its own choices, the child's tune; everything else from its tables) */
+{
+    int have = spr_take(spr.pslot, PIP_MAGIC);
+    if (!have) {
+        project_defaults();
+        proj_slot = spr.pslot = (uint8_t)spr_free_slot();
+    }
+    pt_make(!have);
+    spr_ready(0);
+    pt_chord(0);
+    if (!have && proj_slot < NPROJ) {
+        pt_keep();
+        project_save(proj_slot);
+    }
+}
+static void spr_input(void)              /* (ui_input_only: PIPTONE's keys between frames too) */
+{
+    if (spr.mode == SPM_PIP)
+        pt_input();
+}
+
 /* ---- the garden's frame ------------------------------------------------------------------------------------------ */
 
 static void spr_garden_set(int on)
@@ -905,48 +954,45 @@ static void spr_garden_frame(void)
 static void spr_menu_change(int d)
 {
     switch (spr.row) {
+    case MR_OPENS: spr.opens ^= 1u; break;
+    case MR_NAMES: spr.names = (uint8_t)((spr.names + (d > 0 ? 1 : NNM - 1)) % NNM); break;
+    case MR_FEW: spr.few ^= 1u; break;
     case MR_LEVEL:                      /* (this build: level 1 only) */
-        if (spr.level + d >= 1 && spr.level + d <= SP_LEVELS_BUILT && spr.level + d != spr.level) {
-            spr.level = (uint8_t)(spr.level + d);
-            spr.dirty = 1;
-        }
+        if (spr.level + d < 1 || spr.level + d > SP_LEVELS_BUILT)
+            return;
+        spr.level = (uint8_t)(spr.level + d);
         break;
-    case MR_NAMES:
-        spr.names = (uint8_t)((spr.names + (d > 0 ? 1 : NNM - 1)) % NNM);
-        spr.dirty = 1;
-        break;
-    default:
-        break;
+    default: return;
     }
+    spr.dirty = 1;
     spr.sig = 0;
 }
-static void spr_go_garden(void)
+static void spr_go(int m)                /* to a world: the one in RAM kept first, the other's project in its place */
 {
-    if (spr.from != SPM_GARDEN || proj.rsv[9] != SP_MAGIC) {
-        if (proj.rsv[9] == AXE_MAGIC && proj_slot < NPROJ && ui.dirty)
-            save_project(proj_slot);   /* (the riddim as left: the workshop's autosave may not have come round) */
-        spr_garden_load();
-    } else
+    int in = proj.rsv[9], here = m == SPM_GARDEN ? in == SP_MAGIC : m == SPM_PIP ? in == PIP_MAGIC : in != SP_MAGIC && in != PIP_MAGIC;
+    if (here) {                          /* (the desk and its workshop: whatever project the workshop opened) */
         spr_settings_save();
-    spr_mode(SPM_GARDEN);
+    } else {
+        if (proj.rsv[9] == PIP_MAGIC)
+            pt_keep();
+        if (ui.dirty && proj_slot < NPROJ)
+            project_save(proj_slot);   /* (as left: an autosave may not have come round) */
+        if (m == SPM_GARDEN)
+            spr_garden_load();
+        else if (m == SPM_PIP)
+            spr_pip_load();
+        else
+            spr_axe_load();
+    }
+    spr_mode(m);
+    if (m == SPM_PIP)
+        pt_enter();
 }
 static void spr_menu_open_row(void)
 {
-    switch (spr.row) {
-    case MR_DESK:
-    case MR_SHOP:
-        if (proj.rsv[9] == SP_MAGIC) {
-            spr_settings_save();
-            spr_axe_load();
-        }
-        spr_mode(spr.row == MR_DESK ? SPM_DESK : SPM_SHOP);
-        break;
-    case MR_GARDEN:
-        spr_go_garden();
-        break;
-    default:
-        break;
-    }
+    static const uint8_t WORLD[4] = {SPM_PIP, SPM_GARDEN, SPM_DESK, SPM_SHOP};
+    if (spr.row < MR_OPENS)
+        spr_go(WORLD[spr.row]);
 }
 static void spr_menu_frame(void)
 {
@@ -959,18 +1005,12 @@ static void spr_menu_frame(void)
         spr.sig = 0;
     }
     for (int i = EN_ALGO; i < NE; i++)
-        if ((e = plat_enc(i)) != 0) {
-            if (spr.row == MR_LEVEL || spr.row == MR_NAMES)
-                spr_menu_change(e > 0 ? 1 : -1);
-        }
+        if ((e = plat_enc(i)) != 0)
+            spr_menu_change(e > 0 ? 1 : -1);
     if (dn >> B_SEL & 1u || dn >> B_PLAY & 1u)
         spr_menu_open_row();
-    else if ((dn >> B_HOME & 1u) && !(b >> B_GLO & 1u)) {   /* HOME alone: back where it came from */
-        if (spr.from == SPM_GARDEN)
-            spr_go_garden();
-        else
-            spr_mode(spr.from);
-    }
+    else if ((dn >> B_HOME & 1u) && !(b >> B_GLO & 1u))   /* HOME alone: back where it came from */
+        spr_go(spr.from);
     if (spr.mode == SPM_MENU) {
         plat_lights(1u << B_SEL | 1u << B_HOME, 0, 0, 0, 0);
         plat_lights_mid(0, 0);
@@ -1088,20 +1128,25 @@ static void spr_reset(void)            /* (the simulator's reboot: what RAM forg
     memset(&spr, 0, sizeof spr);
     spr.mode = SPM_BOOT;
     spr.level = 1;
-    spr.gslot = spr.aslot = SP_NOSLOT;
+    spr.gslot = spr.aslot = spr.pslot = SP_NOSLOT;
     spr.shown = -1;
     spr.bar_seen = 0xFF;
     spr.walk = 2;
     spr.rnd = 0x2545F491u;
-    spr.pend_slot = SP_NOSLOT;
+    memset(&pt, 0, sizeof pt);
 }
 static void spr_boot(void)
 {
     spr_find_slots();
-    spr_garden_load();
+    if (spr.opens)
+        spr_garden_load();
+    else
+        spr_pip_load();
     spr_panel_take();
-    spr.mode = SPM_GARDEN;
-    lcd_fill(0, 0, 240, 240, SP_PAPER);
+    spr.mode = spr.opens ? SPM_GARDEN : SPM_PIP;
+    if (!spr.opens)
+        pt_enter();
+    lcd_fill(0, 0, 240, 240, spr.opens ? SP_PAPER : PT_BODY);
 }
 /* 1: the frame was sprout's (LOOM-8's pages stay away); 0: the workshop, LOOM-8's */
 static int sprout_frame(void)
@@ -1115,10 +1160,11 @@ static int sprout_frame(void)
 #endif
         spr_boot();
     }
-    spr_pending();
     if (spr_combo() && spr.mode != SPM_MENU) {
         if (spr.mode == SPM_SHOP)
             spr_panel_take();
+        else if (spr.mode == SPM_PIP)
+            pt_leave();
         spr_menu_open();
     }
     switch (spr.mode) {
@@ -1131,6 +1177,9 @@ static int sprout_frame(void)
     case SPM_DESK:
         spr_desk_frame();
         return spr.mode != SPM_SHOP;
+    case SPM_PIP:
+        pt_frame();
+        return 1;
     default:
         return 0;
     }

@@ -2,9 +2,9 @@
      LOOM-8's bits of the emulator's page: fm1-base's page (base/web/emu/index.html) with these put in by
      tools/emu_page.py (./build.sh --web). What runs on it is app.js beside this file. -->
 <!-- emu-page: name -->
-SPROUT
+PIPTONE
 <!-- emu-page: description -->
-Play SPROUT, Sound Garden on the M-VAVE FM-1 (a first instrument for a young child, with the SMALL AXE dub desk behind the grown-ups' menu), in your browser: the same code the FM-1 runs.
+Play PIPTONE, the M-VAVE FM-1 as a little home keyboard of the early eighties, in your browser: the same code the FM-1 runs. With the Sound Garden and the SMALL AXE dub desk behind the grown-ups' menu.
 <!-- emu-page: head -->
 <style>
 /* SPROUT's sage: the lights, a held control, the switch and the focus ring */
@@ -22,16 +22,38 @@ Play SPROUT, Sound Garden on the M-VAVE FM-1 (a first instrument for a young chi
 <!-- emu-page: header -->
 <!-- emu-page: top -->
 <header>
-  <h1>SPROUT</h1>
-  <p>Sound Garden on the FM-1, in the browser: the same code the FM-1 runs</p>
+  <h1>PIPTONE</h1>
+  <p>The FM-1 as a little home keyboard of the early eighties, in the browser: the same code the FM-1 runs</p>
 </header>
 <!-- emu-page: end -->
 <section class="help">
   <div>
-    <h2>The garden (level 1)</h2>
+    <h2>First things to try</h2>
     <ul>
-      <li>Play the keys: the key lights on the screen with its name, and low, middle or high under it.</li>
-      <li>Turn <b>KNOB 1</b> right for the garden: a gentle bed to play over (every white key fits; the key the bell is on glows). Left for free play.</li>
+      <li>Play the keys. The six buttons <b>FX</b> to <b>GLO</b> are sounds; press one again for its other sound.</li>
+      <li><b>PLAY</b> starts the beat. <b>ALGORITHM</b> picks another, <b>SELECT</b> sets the speed, and <b>SEQ</b> is a drum fill for as long as you hold it.</li>
+      <li><b>HOME</b> is the tunes. Press any key at all and it plays the next note; the dot marks the key it really lives on. <b>OCT+</b> goes to the next tune.</li>
+      <li><b>SAVE</b> plays the tune by itself, with the band.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>One-finger chords</h2>
+    <ul>
+      <li><b>ARP</b> turns the low keys (over the ochre line) into chords. One finger is enough: C gives C, D gives D minor. With the beat on, the bass and the chords follow.</li>
+      <li>Add a second key and the chord turns from major to minor, or back. A third makes it a seventh.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>The sound's number</h2>
+    <ul>
+      <li>Every sound has a number of four digits, one a knob: bright, long, wobble, echo. Turn <b>KNOBS 1–4</b> to change it. Each sound keeps its own.</li>
+      <li><b>PRESETS</b> goes through all twelve sounds.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>A tune of your own</h2>
+    <ul>
+      <li><b>REC</b>, play a tune, <b>REC</b> again. Now any key plays it back a note at a time, and <b>SAVE</b> plays all of it with a band that finds chords to fit.</li>
     </ul>
   </div>
   <div>
@@ -39,28 +61,20 @@ Play SPROUT, Sound Garden on the M-VAVE FM-1 (a first instrument for a young chi
     <ul>
       <li>Hold <b>GLO</b> and <b>HOME</b> together for a second and a half (here: <kbd>Shift</kbd>-click both, then let go).</li>
       <li><b>SELECT</b> moves, <b>KNOB 1</b> changes, <b>SEL</b> opens, <b>HOME</b> goes back.</li>
-      <li>The level and what says the child is ready for the next; the note names (letters, do re mi, hidden); SMALL AXE.</li>
-    </ul>
-  </div>
-  <div>
-    <h2>SMALL AXE</h2>
-    <ul>
-      <li>A dub desk on a riddim: black keys 1–8 drop a channel (tap: out or in; hold: out while held), white keys 1–8 throw it into the echo, 9–16 into the spring, black keys 9–11 the siren.</li>
-      <li><b>KNOBS 1–4</b> the echo's time, repeats and tone and the spring's size; <b>SELECT</b> the tempo; <b>PLAY</b> plays.</li>
-      <li><b>HOME</b> opens the workshop: LOOM-8's own pages on the same riddim. The grown-ups' menu comes back.</li>
+      <li>The Sound Garden, SMALL AXE and its workshop are there. So is what the FM-1 opens in, the note names, and a way to leave PIPTONE only its simplest buttons.</li>
     </ul>
   </div>
   <div>
     <h2>Keyboard</h2>
     <ul>
       <li>White keys 1–8: <kbd>Q</kbd>–<kbd>I</kbd>, 9–16: <kbd>A</kbd>–<kbd>K</kbd>. Black keys 1–11: <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>.</li>
-      <li><kbd>Esc</kbd> HOME, <kbd>Space</kbd> PLAY, <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT. Drag a knob, or scroll over it.</li>
+      <li><kbd>Esc</kbd> HOME, <kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC, <kbd>/</kbd> SEQ, <kbd>↑</kbd> <kbd>↓</kbd> turn SELECT. Drag a knob, or scroll over it.</li>
     </ul>
   </div>
   <div>
     <h2>Saving</h2>
-    <p>The garden and SMALL AXE keep their projects in this browser, as the FM-1 keeps them in its memory.
-      SPROUT is built on LOOM-8 by Charles Vestal; running FM-1 firmware in the browser comes from
-      <a href="https://www.groove-os.com/">Groove OS</a>'s emulator.</p>
+    <p>What you choose and the tune you record are kept in this browser, as the FM-1 keeps them in its memory.
+      Built on LOOM-8 by Charles Vestal; running FM-1 firmware in the browser comes from
+      <a href="https://www.groove-os.com/">Groove OS</a>'s emulator. The tunes are traditional or long out of copyright.</p>
   </div>
 </section>

@@ -21,6 +21,7 @@ static void sp_msg(const char *a, const char *b, uint32_t flags);
 #if SPROUT
 static int sprout_frame(void);                     /* sprout.c: the garden, the grown-ups' menu, the desk (1: its frame) */
 static int spr_owns(void);
+static void spr_input(void);
 static int spr_slot_guard(int slot);
 static int spr_slot_guard_quiet(int slot);
 #endif
@@ -4943,8 +4944,10 @@ void ui_input_only(void)
         return;
 #endif
 #if SPROUT
-    if (spr_owns())                               /* (sprout's controls are its own, at the next frame) */
+    if (spr_owns()) {                             /* (sprout's controls are its own: PIPTONE's keys now, the rest at the next frame) */
+        spr_input();
         return;
+    }
 #endif
     input();
 }

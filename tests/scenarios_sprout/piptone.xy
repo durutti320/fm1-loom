@@ -1,0 +1,297 @@
+# PIPTONE, the FM-1 as a little home keyboard: its sounds and their numbers, the beats, one-finger chords, the tunes (by
+# any key, by themselves), a tune of the child's own, the fill, and what a power-off keeps
+master 4096
+wait 600
+expect world 5
+expect pip_sound 1
+expect tempo 118
+shot pip_open.png
+key w4 down
+wait 200
+expect pip_shown 60
+shot pip_c4.png
+key w4 up
+# the sounds: a button a family, pressed again its other one; PRESETS through all twelve
+tap ENV
+wait 50
+expect pip_sound 5
+tap ENV
+wait 50
+expect pip_sound 6
+tap ENV
+wait 50
+expect pip_sound 5
+tap GLO
+wait 50
+expect pip_sound 11
+turn PRESET 2
+wait 50
+expect pip_sound 1
+turn PRESET -1
+wait 50
+expect pip_sound 12
+tap FX
+wait 50
+expect pip_sound 1
+# its number: a digit a knob, 0 to 9, each sound its own
+expect pip_n2 6
+turn K2 1
+wait 30
+turn K2 1
+wait 30
+expect pip_n2 8
+turn K4 1
+wait 100
+expect pip_n4 1
+shot pip_number.png
+tap SEL
+wait 50
+expect pip_n4 0
+tap FX
+wait 50
+expect pip_n4 1
+# the octaves
+tap OCT+
+wait 100
+expect pip_oct 1
+key w4 down
+wait 60
+expect pip_shown 72
+key w4 up
+tap OCT-
+wait 50
+expect pip_oct 0
+# the beats: PLAY, ALGORITHM, SELECT; a fill
+tap PLAY
+wait 1200
+expect playing 1
+shot pip_play.png
+turn ALGO 2
+wait 300
+expect pip_beat 3
+expect tempo 132
+shot pip_waltz.png
+turn SELECT 1
+wait 50
+expect tempo 133
+press SEQ
+wait 700
+release SEQ
+wait 600
+turn ALGO -2
+wait 300
+expect pip_beat 1
+# one-finger chords: a white key its own chord (D minor), a second key turns it, a third makes it a seventh
+expect mute 38
+tap ARP
+wait 50
+expect mute 0
+expect pip_chord 0
+key w5 down
+wait 60
+expect pip_chord 14
+wait 300
+shot pip_chords.png
+key w6 down
+wait 60
+expect pip_chord 2
+key b0 down
+key b0 up
+key w5 up
+key w6 up
+wait 60
+key w1 down
+key w2 down
+key w3 down
+wait 60
+expect pip_chord 43
+key w1 up
+key w2 up
+key w3 up
+key b1 down
+wait 60
+expect pip_chord 8
+key b1 up
+tap PLAY
+wait 300
+expect playing 0
+# the chord keys sound the chord while the beat is stopped
+key w4 down
+wait 100
+expect voices >3
+key w4 up
+wait 600
+expect voices 0
+tap ARP
+wait 100
+# the tunes: any key plays the next note; the right one is marked
+tap HOME
+wait 100
+expect pip_tunes 1
+expect pip_tune 1
+expect pip_beat 7
+expect pip_next 60
+shot pip_tunes.png
+tapkey w9
+wait 100
+tapkey b3
+wait 100
+expect pip_next 67
+key w0 down
+wait 60
+expect pip_shown 67
+expect pip_chord 0
+key w0 up
+tapkey w0
+tapkey w0
+wait 60
+expect pip_chord 5
+shot pip_tune_going.png
+tap OCT+
+wait 100
+expect pip_tune 2
+expect pip_beat 3
+expect pip_next 55
+tap OCT-
+tap OCT-
+wait 100
+# (no tune of the child's yet: past the first one, Waltzing Matilda)
+expect pip_tune 11
+tap OCT+
+tap OCT+
+tap OCT+
+wait 100
+expect pip_tune 3
+# the tune plays itself to its end and stops
+tap SAVE
+wait 3000
+expect playing 1
+expect pip_demo 1
+shot pip_demo.png
+wait 15500
+expect playing 0
+expect pip_demo 0
+shot pip_end.png
+tap HOME
+wait 100
+expect pip_tunes 0
+# a tune of the child's own
+tap REC
+wait 100
+shot pip_rec.png
+key w4 down
+wait 250
+key w4 up
+wait 250
+key w6 down
+wait 250
+key w6 up
+wait 250
+key w8 down
+wait 500
+key w8 up
+wait 100
+expect pip_notes 3
+shot pip_rec_notes.png
+tap REC
+wait 100
+expect pip_tune 12
+expect pip_tunes 1
+expect pip_next 60
+shot pip_kept.png
+tapkey w0
+tapkey w0
+wait 60
+expect pip_next 67
+tap SAVE
+wait 4500
+expect playing 0
+# (the demo's chords were the tune's: the chord keys' own are heard again after it)
+tap HOME
+tap ARP
+wait 100
+key w2 down
+wait 60
+key w2 up
+expect pip_chord 21
+tap OCT+
+tap OCT-
+tap ARP
+tap HOME
+wait 100
+# the grown-ups' two buttons leave the sound, the tunes, the beat and the tempo as they were
+turn SELECT 1
+wait 50
+expect tempo 113
+press GLO
+wait 100
+press HOME
+wait 200
+expect pip_sound 1
+expect pip_tunes 1
+expect tempo 113
+release GLO
+release HOME
+tap HOME
+turn ALGO 2
+wait 50
+expect pip_beat 3
+expect tempo 132
+press HOME
+wait 100
+expect pip_tunes 1
+expect pip_beat 1
+press GLO
+wait 200
+expect pip_tunes 0
+expect pip_beat 3
+expect tempo 132
+release GLO
+release HOME
+wait 5000
+# a power-off: the sound, its number, the tune
+reboot
+wait 900
+expect world 5
+expect pip_sound 1
+expect pip_n2 8
+expect pip_n4 1
+expect pip_tune 12
+tap HOME
+wait 100
+expect pip_next 60
+tap HOME
+# a few buttons: the chords, the tunes and recording go; the sounds and the beat stay
+tap ARP
+wait 50
+expect pip_chords 1
+press GLO
+press HOME
+wait 1700
+release GLO
+release HOME
+turn SELECT 6
+wait 50
+turn K1 1
+wait 100
+shot pip_menu_few.png
+tap HOME
+wait 200
+expect world 5
+expect pip_chords 0
+tap ARP
+tap HOME
+tap REC
+tap SAVE
+wait 100
+expect pip_chords 0
+expect pip_tunes 0
+expect pip_demo 0
+expect playing 0
+tap PLAY
+wait 200
+expect playing 1
+tap SEL
+wait 50
+expect pip_sound 3
+tap PLAY
